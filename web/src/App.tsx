@@ -4,6 +4,7 @@ import { NotFound } from "./components/NotFound";
 import { StartPage } from "./components/StartPage";
 import { TopBar } from "./components/TopBar";
 import { type Route, useRoute } from "./route";
+import { DataStep } from "./steps/DataStep";
 import { StepPlaceholder } from "./steps/StepPlaceholder";
 import { stepById } from "./steps/steps";
 
@@ -30,7 +31,11 @@ export function App() {
       {route.kind === "not-found" && <NotFound />}
       {route.kind === "step" && (
         <AppShell route={route}>
-          <StepPlaceholder step={stepById(route.step)} />
+          {route.step === "data" ? (
+            <DataStep accession={route.accession} />
+          ) : (
+            <StepPlaceholder step={stepById(route.step)} />
+          )}
         </AppShell>
       )}
     </div>

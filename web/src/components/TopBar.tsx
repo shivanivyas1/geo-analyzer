@@ -1,5 +1,8 @@
-/** The bar across the top of every page. */
-export function TopBar() {
+import { useManifest } from "../data/bundle";
+import { toHash } from "../route";
+
+/** The bar across the top of every page. On a dataset's pages it also names the dataset. */
+export function TopBar({ accession }: { accession?: string }) {
   return (
     <header className="sticky top-0 z-20 border-b border-slate-200 bg-white">
       <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
@@ -10,8 +13,27 @@ export function TopBar() {
           <Logo />
           GEO Analyzer
         </a>
+        {accession && <DatasetLink accession={accession} />}
       </div>
     </header>
+  );
+}
+
+function DatasetLink({ accession }: { accession: string }) {
+  const { manifest } = useManifest(accession);
+  return (
+    <>
+      <span aria-hidden="true" className="text-slate-300">
+        /
+      </span>
+      <a
+        href={toHash({ kind: "step", accession, step: "data" })}
+        title={manifest?.title}
+        className="rounded-md px-1 font-medium text-slate-700 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+      >
+        {accession}
+      </a>
+    </>
   );
 }
 

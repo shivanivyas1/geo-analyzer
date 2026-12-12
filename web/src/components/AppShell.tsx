@@ -13,7 +13,7 @@ export function AppShell({ route, children }: { route: StepRoute; children: Reac
 
   return (
     <>
-      <TopBar />
+      <TopBar accession={route.accession} />
       <div className="flex flex-1 flex-col md:flex-row">
         <aside className="border-b border-slate-200 bg-white md:w-64 md:shrink-0 md:border-r md:border-b-0">
           <div className="md:sticky md:top-14 md:max-h-[calc(100vh-3.5rem)] md:overflow-y-auto">

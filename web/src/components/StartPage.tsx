@@ -1,9 +1,11 @@
+import { useManifest } from "../data/bundle";
 import { DEMO_ACCESSION, toHash } from "../route";
 
 const DEMO_HREF = toHash({ kind: "step", accession: DEMO_ACCESSION, step: "data" });
 
 /** The first screen: what the tool does, and the ways to start. */
 export function StartPage() {
+  const { manifest } = useManifest(DEMO_ACCESSION);
   return (
     <>
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-12 sm:px-6 sm:py-20">
@@ -22,7 +24,10 @@ export function StartPage() {
               className="group flex h-full flex-col rounded-xl border border-blue-200 bg-white p-6 shadow-sm transition hover:border-blue-600 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
             >
               <span className="text-lg font-semibold text-slate-900">Try the demo</span>
-              <span className="mt-2 text-slate-600">Lung tumors vs normal lung, GSE10072</span>
+              <span className="mt-2 text-slate-600">
+                Lung tumors vs normal lung, {DEMO_ACCESSION}
+                {manifest && ` · ${manifest.n_samples.toLocaleString("en-US")} samples`}
+              </span>
               <span className="mt-auto pt-6 text-sm font-medium text-blue-700">
                 Open the demo{" "}
                 <span
