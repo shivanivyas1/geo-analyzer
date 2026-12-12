@@ -3,7 +3,6 @@ traits line up with each component."""
 
 from __future__ import annotations
 
-import numbers
 import warnings
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -12,6 +11,7 @@ import numpy as np
 from scipy import stats
 
 from geo_analyzer.config import PCA_COMPONENTS, PCA_TRAIT_PCS
+from geo_analyzer.selection import holds_numbers, is_missing
 from geo_analyzer.stats import bh_fdr
 
 
@@ -53,11 +53,11 @@ def trait_associations(
     scores = np.asarray(scores, dtype=float)
     table: dict[str, list] = {"trait": [], "pc": [], "test": [], "statistic": [], "p": []}
     for trait, values in traits.items():
-        keep = [i for i, value in enumerate(values) if not _missing(value)]
+        keep = [i for i, value in enumerate(values) if not is_missing(value)]
         kept = [values[i] for i in keep]
         if len(set(kept)) < 2:
             continue
-        numeric = all(_is_number(value) for value in kept)
+        numeric = holds_numbers(kept)
         for pc in range(min(n_pcs, scores.shape[1])):
             x = scores[keep, pc]
             with warnings.catch_warnings():
@@ -74,11 +74,3 @@ def trait_associations(
             table["p"].append(float(result.pvalue))
     table["fdr"] = bh_fdr(np.array(table["p"], dtype=float)).tolist()
     return table
-
-
-def _missing(value: object) -> bool:
-    return value is None or (isinstance(value, float) and np.isnan(value))
-
-
-def _is_number(value: object) -> bool:
-    return isinstance(value, numbers.Real) and not isinstance(value, (bool, np.bool_))
