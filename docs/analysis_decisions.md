@@ -76,7 +76,7 @@ You should be able to explain each entry in an interview without notes.
 ## D8. Make every run checkable and repeatable
 
 - **Decision:**
-  - Every downloaded file is recorded with a SHA-256 checksum in `manifest.json`, and `prepare` refuses files that changed after download.
+  - Every downloaded file is recorded with a SHA-256 checksum in `manifest.json`. `prepare` refuses files that changed after download, and so does `fetch` when it reuses files already on disk (CI restores them from a cache).
   - Compressed outputs use a fixed timestamp, so reruns produce byte-identical files.
 - **Why:** "the same input gives the same output" should be something you can prove, not something you assume.
 

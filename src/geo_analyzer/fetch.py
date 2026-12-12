@@ -16,7 +16,7 @@ import re
 import shutil
 import urllib.error
 import urllib.request
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -105,14 +105,30 @@ def read_series_platforms(path: Path) -> list[str]:
 def fetch_series(
     accession: str, raw_dir: Path, *, base_url: str = GEO_BASE_URL, force: bool = False
 ) -> dict:
-    """Download a series matrix and its platform annotation, and write ``manifest.json``."""
+    """Download a series matrix and its platform annotation, and write ``manifest.json``.
+
+    Files already in ``raw_dir`` are reused, after checking them against the checksums in the
+    existing ``manifest.json``: a file that changed since its download is refused.
+    """
     folder = Path(raw_dir) / accession
+    earlier = {} if force else _earlier_records(folder)
+
+    def fetch(url: str, name: str) -> FileRecord:
+        destination = folder / name
+        reused = destination.exists() and not force
+        record = download_file(url, destination, force=force)
+        known = earlier.get(name)
+        if not reused or known is None:
+            return record
+        if record.sha256 != known["sha256"]:
+            raise DownloadError(
+                f"{name} has changed since it was downloaded (checksum mismatch). "
+                f"Download it again: python -m geo_analyzer fetch {accession} --force"
+            )
+        return replace(record, downloaded_at=known["downloaded_at"])
+
     try:
-        matrix = download_file(
-            series_matrix_url(accession, base_url),
-            folder / f"{accession}_series_matrix.txt.gz",
-            force=force,
-        )
+        matrix = fetch(series_matrix_url(accession, base_url), f"{accession}_series_matrix.txt.gz")
     except DownloadError as error:
         raise DownloadError(
             f"{error}\nCheck that {accession} exists. Series spanning several platforms "
@@ -125,9 +141,7 @@ def fetch_series(
             f"{accession} lists {len(platforms)} platforms {platforms}; exactly one is supported."
         )
     annotations = {
-        platform: download_file(
-            platform_annot_url(platform, base_url), folder / f"{platform}.annot.gz", force=force
-        )
+        platform: fetch(platform_annot_url(platform, base_url), f"{platform}.annot.gz")
         for platform in platforms
     }
 
@@ -142,6 +156,16 @@ def fetch_series(
     }
     (folder / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     return manifest
+
+
+def _earlier_records(folder: Path) -> dict[str, dict]:
+    """The file records of an earlier fetch into ``folder``, by file name ({} if none)."""
+    manifest_path = folder / "manifest.json"
+    if not manifest_path.exists():
+        return {}
+    files = json.loads(manifest_path.read_text())["files"]
+    records = [files["series_matrix"], *files["annotation"].values()]
+    return {record["file"]: record for record in records}
 
 
 def sha256_of(path: Path) -> str:

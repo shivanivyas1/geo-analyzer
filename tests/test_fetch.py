@@ -118,3 +118,22 @@ def test_fetch_series_writes_a_manifest_with_checksums(tmp_path, geo_mirror):
 def test_fetch_series_for_unknown_accession_names_it_in_the_error(tmp_path, geo_mirror):
     with pytest.raises(DownloadError, match="GSE99999"):
         fetch_series("GSE99999", tmp_path / "raw", base_url=geo_mirror)
+
+
+def test_fetch_again_refuses_a_file_that_changed_since_download(tmp_path, geo_mirror):
+    # CI restores data/raw/ from a cache and runs fetch before prepare: fetch must not
+    # record a damaged or replaced file as if it were the original download.
+    raw_dir = tmp_path / "raw"
+    fetch_series("GSE10072", raw_dir, base_url=geo_mirror)
+    matrix = raw_dir / "GSE10072" / "GSE10072_series_matrix.txt.gz"
+    matrix.write_bytes(matrix.read_bytes() + b"\x00")
+
+    with pytest.raises(DownloadError, match="series_matrix.txt.gz has changed since it was"):
+        fetch_series("GSE10072", raw_dir, base_url=geo_mirror)
+
+
+def test_fetch_again_with_unchanged_files_keeps_the_manifest(tmp_path, geo_mirror):
+    raw_dir = tmp_path / "raw"
+    first = fetch_series("GSE10072", raw_dir, base_url=geo_mirror)
+
+    assert fetch_series("GSE10072", raw_dir, base_url=geo_mirror) == first
