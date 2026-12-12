@@ -1,5 +1,6 @@
 import { useManifest } from "../data/bundle";
 import { toHash } from "../route";
+import { PythonStatus } from "./PythonStatus";
 
 /** The bar across the top of every page. On a dataset's pages it also names the dataset. */
 export function TopBar({ accession }: { accession?: string }) {
@@ -14,6 +15,9 @@ export function TopBar({ accession }: { accession?: string }) {
           GEO Analyzer
         </a>
         {accession && <DatasetLink accession={accession} />}
+        <div className="ml-auto">
+          <PythonStatus />
+        </div>
       </div>
     </header>
   );
