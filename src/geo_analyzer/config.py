@@ -18,3 +18,7 @@ CONTROL_PROBE_PREFIXES = ("AFFX",)  # Affymetrix quality-control probes, not gen
 
 # Validation.
 MIN_SAMPLES_PER_GROUP = 3
+
+# Quality: flag a sample whose median correlation to the others is this many scaled MADs
+# below the median across samples (decision D12).
+OUTLIER_MADS = 3.0
