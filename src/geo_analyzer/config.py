@@ -27,3 +27,23 @@ OUTLIER_MADS = 3.0
 # sample trait.
 PCA_COMPONENTS = 10
 PCA_TRAIT_PCS = 5
+
+# Pathways: the MSigDB Hallmark gene sets, committed in data/genesets/ under CC BY 4.0.
+HALLMARK_GMT = Path("data/genesets/h.all.v2026.2.Hs.entrez.gmt")
+HALLMARK = {
+    "name": "MSigDB Hallmark",
+    "version": "2026.2.Hs",
+    "url": (
+        "https://data.broadinstitute.org/gsea-msigdb/msigdb/release/2026.2.Hs/"
+        "h.all.v2026.2.Hs.entrez.gmt"
+    ),
+    "sha256": "a26578a72aed3171fffce4d2cda8672c41783f4deb7a3743f16b3f5af82b355e",
+    "license": "CC BY 4.0",
+    "citation": "Liberzon et al. 2015, Cell Systems, PMID 26771021",
+}
+# A gene set is tested only when this many of its genes, at least and at most, are in the data.
+GENE_SET_MIN = 10
+GENE_SET_MAX = 500
+# A gene counts as changed at FDR <= DEFAULT_FDR and |log2 fold change| >= DEFAULT_LOG2FC.
+DEFAULT_FDR = 0.05
+DEFAULT_LOG2FC = 1.0

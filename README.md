@@ -62,10 +62,13 @@ web/                the React app (screens and charts; Python runs in a Web Work
 scripts/            build_web_assets.sh: the demo data bundle and the Python wheel for web/
 docs/               analysis decision log
 data/               downloaded and processed data (not committed; recreate with the commands above)
+data/genesets/      the MSigDB Hallmark gene sets (committed)
 ```
 
 ## Data and citation
 
 GSE10072 is from Landi MT et al. (2008), *Gene expression signature of cigarette smoking and its role in lung adenocarcinoma development and survival*, PLoS ONE (PMID 18297132). It was retrieved from the NCBI Gene Expression Omnibus.
+
+Pathway analysis uses the MSigDB Hallmark gene sets, version 2026.2.Hs (Liberzon et al. 2015, Cell Systems, PMID 26771021), under the [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) license. The file is in `data/genesets/`; the web app gets it converted to JSON. Copyright (c) 2004-2026 Broad Institute, Inc., Massachusetts Institute of Technology, and Regents of the University of California.
 
 This is an educational research project, not a clinical or diagnostic tool.
