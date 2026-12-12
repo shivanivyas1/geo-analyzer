@@ -1,12 +1,18 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { AppShell } from "./components/AppShell";
 import { NotFound } from "./components/NotFound";
 import { StartPage } from "./components/StartPage";
+import { StepHeader } from "./components/StepHeader";
 import { TopBar } from "./components/TopBar";
 import { type Route, useRoute } from "./route";
 import { DataStep } from "./steps/DataStep";
 import { StepPlaceholder } from "./steps/StepPlaceholder";
-import { stepById } from "./steps/steps";
+import { type StepId, stepById } from "./steps/steps";
+
+// ECharts downloads only when the Quality step opens.
+const QualityStep = lazy(() =>
+  import("./steps/QualityStep").then((module) => ({ default: module.QualityStep })),
+);
 
 function pageTitle(route: Route): string {
   if (route.kind !== "step") return "GEO Analyzer";
@@ -31,13 +37,28 @@ export function App() {
       {route.kind === "not-found" && <NotFound />}
       {route.kind === "step" && (
         <AppShell route={route}>
-          {route.step === "data" ? (
-            <DataStep accession={route.accession} />
-          ) : (
-            <StepPlaceholder step={stepById(route.step)} />
-          )}
+          <StepPage accession={route.accession} step={route.step} />
         </AppShell>
       )}
     </div>
   );
+}
+
+function StepPage({ accession, step }: { accession: string; step: StepId }) {
+  if (step === "data") return <DataStep accession={accession} />;
+  if (step === "quality") {
+    return (
+      <Suspense
+        fallback={
+          <>
+            <StepHeader step={stepById("quality")} />
+            <p className="text-slate-600">Loading this step…</p>
+          </>
+        }
+      >
+        <QualityStep accession={accession} />
+      </Suspense>
+    );
+  }
+  return <StepPlaceholder step={stepById(step)} />;
 }

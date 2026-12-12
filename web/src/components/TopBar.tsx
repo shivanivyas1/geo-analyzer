@@ -9,10 +9,11 @@ export function TopBar({ accession }: { accession?: string }) {
       <div className="flex h-14 items-center gap-3 px-4 sm:px-6">
         <a
           href="#/"
-          className="flex items-center gap-2 rounded-md font-semibold text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+          className="flex items-center gap-2 rounded-md font-semibold whitespace-nowrap text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
         >
           <Logo />
-          GEO Analyzer
+          {/* On narrow phones only the logo shows; screen readers still hear the name. */}
+          <span className="max-sm:sr-only">GEO Analyzer</span>
         </a>
         {accession && <DatasetLink accession={accession} />}
         <div className="ml-auto">
