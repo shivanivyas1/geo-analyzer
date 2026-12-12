@@ -222,7 +222,7 @@ Each milestone ends with all tests passing. From M2 on, the live site updates.
 | # | Delivers | Done when |
 |---|---|---|
 | M1 ✓ | GSE10072 data layer: download, parse, validate, map probes to genes; CLI; 85 tests; CI | Done 2026-12-12 |
-| M2 | Skeleton: the React app in the chosen layout with empty steps; a minimal demo bundle (metadata and expression matrix) exported by the pipeline; the Pyodide worker loading in the background with the status badge; one real Python call on the GSE10072 matrix, shown on screen; deployed to GitHub Pages | The live link works; first view < 2 s; the badge reaches "ready" |
+| M2 ✓ | Skeleton: the React app in the chosen layout with empty steps; a minimal demo bundle (metadata and expression matrix) exported by the pipeline; the Pyodide worker loading in the background with the status badge; one real Python call on the GSE10072 matrix, shown on screen; deployed to GitHub Pages | Done 2026-12-12 |
 | M3 | Python analysis: quality, PCA, compare (Welch, paired, BH), pathways (ORA), the bundle export command, and the worker functions | All tests pass, including the reference checks and a Pyodide run |
 | M4 | The six steps on the demo: every plot and table, gene search, explanations, report download. The visual style (colors, fonts, light or dark) is chosen with the owner from mockups before the screens are built | Playwright walks all six steps on the live site |
 | M5 | Recalculation in the browser: leave out samples; change the groups, subset, pairing or method; self-check | Recalculation ≤ 3 s; the self-check passes in CI |

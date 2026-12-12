@@ -1,10 +1,12 @@
 # GEO Analyzer
 
-GEO Analyzer is a tested, reproducible Python pipeline for finding and validating gene-expression changes in public NCBI GEO data. It will also become a static website that runs entirely in your browser.
+**Live site: https://shivanivyas1.github.io/geo-analyzer/**
+
+GEO Analyzer is a tested, reproducible Python pipeline for finding and validating gene-expression changes in public NCBI GEO data. It is also a static website: every calculation runs in Python, right in your browser.
 
 **Case study:** lung adenocarcinoma vs non-tumor lung tissue, and the effect of smoking ([GSE10072](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE10072)).
 
-> **Status: Milestone 2 (app skeleton) in progress.**
+> **Status: Milestone 2 (app skeleton) done. Next: Milestone 3, the Python analysis (quality, PCA, group comparison, pathways).**
 > - The plan is in [PRD.md](PRD.md).
 > - Every analysis choice is explained in [docs/analysis_decisions.md](docs/analysis_decisions.md).
 
