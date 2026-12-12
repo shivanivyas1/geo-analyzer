@@ -87,6 +87,7 @@ class TwoGroupTest:  # one value per gene
     n_a: np.ndarray  # values used; paired: complete pairs (n_a == n_b)
     n_b: np.ndarray
 
+
 def welch_t(a: np.ndarray, b: np.ndarray, min_n: int = MIN_SAMPLES_PER_GROUP) -> TwoGroupTest: ...
 def paired_t(a: np.ndarray, b: np.ndarray, min_n: int = MIN_SAMPLES_PER_GROUP) -> TwoGroupTest: ...
 def bh_fdr(p: np.ndarray) -> np.ndarray: ...  # NaN stays NaN; BH over the other values
@@ -227,11 +228,18 @@ def test_bh_leaves_untested_genes_out():
 - Produces (`geo_analyzer.qc`):
 
 ```python
-def sample_correlations(matrix: np.ndarray) -> np.ndarray: ...
+def sample_correlations(matrix: np.ndarray) -> np.ndarray:
+    ...
     # samples x samples Pearson r, over the genes with a value in every sample
-def median_correlations(correlations: np.ndarray) -> np.ndarray: ...
+
+
+def median_correlations(correlations: np.ndarray) -> np.ndarray:
+    ...
     # each sample's median r to the other samples
-def flag_outliers(values: np.ndarray, n_mads: float = OUTLIER_MADS) -> tuple[np.ndarray, float]: ...
+
+
+def flag_outliers(values: np.ndarray, n_mads: float = OUTLIER_MADS) -> tuple[np.ndarray, float]:
+    ...
     # (flags, cutoff): flagged when value < median - n_mads x scaled MAD
 ```
 
@@ -301,6 +309,7 @@ class Pca:
     scores: np.ndarray  # samples x k
     variance_explained: np.ndarray  # k fractions of the total variance
 
+
 def pca(matrix: np.ndarray, n_components: int = PCA_COMPONENTS) -> Pca: ...
 def trait_associations(
     scores: np.ndarray, traits: Mapping[str, Sequence], n_pcs: int = PCA_TRAIT_PCS
@@ -337,9 +346,7 @@ def test_pca_matches_scikit_learn():
     result = pca(m, n_components=5)
     ref = PCA(n_components=5, svd_solver="full").fit(m.T)
     ref_scores = ref.transform(m.T)
-    np.testing.assert_allclose(
-        result.variance_explained, ref.explained_variance_ratio_, rtol=1e-10
-    )
+    np.testing.assert_allclose(result.variance_explained, ref.explained_variance_ratio_, rtol=1e-10)
     signs = np.sign((result.scores * ref_scores).sum(axis=0))
     np.testing.assert_allclose(result.scores, ref_scores * signs, atol=1e-10)
 
@@ -409,8 +416,10 @@ def test_missing_trait_values_are_left_out_and_one_value_traits_skipped():
 
 ```python
 # geo_analyzer.genesets
-def parse_gmt(text: str) -> dict[str, list[str]]: ...
+def parse_gmt(text: str) -> dict[str, list[str]]:
+    ...
     # set name -> Entrez IDs in file order; the second column (a URL) is ignored
+
 
 # geo_analyzer.pathways
 def over_representation(
@@ -419,7 +428,8 @@ def over_representation(
     gene_sets: Mapping[str, Sequence[str]],
     min_size: int = GENE_SET_MIN,
     max_size: int = GENE_SET_MAX,
-) -> dict[str, list]: ...
+) -> dict[str, list]:
+    ...
     # columns: name, size, overlap, expected, fold_enrichment, p, fdr, genes; sorted by p, then name
 ```
 
@@ -557,8 +567,11 @@ def test_size_counts_background_genes_and_the_limits_apply():
 
 ```python
 def included_samples(
-    samples: Mapping[str, Sequence], excluded: Sequence[str] = (), min_n: int = MIN_SAMPLES_PER_GROUP
+    samples: Mapping[str, Sequence],
+    excluded: Sequence[str] = (),
+    min_n: int = MIN_SAMPLES_PER_GROUP,
 ) -> np.ndarray: ...  # column indices kept, in bundle order
+
 
 def comparison_groups(
     samples: Mapping[str, Sequence],
@@ -569,7 +582,8 @@ def comparison_groups(
     paired: bool = False,
     excluded: Sequence[str] = (),
     min_n: int = MIN_SAMPLES_PER_GROUP,
-) -> tuple[np.ndarray, np.ndarray]: ...
+) -> tuple[np.ndarray, np.ndarray]:
+    ...
     # column indices of A and B in bundle order; paired: A[i] and B[i] are one patient, patients sorted
 ```
 
@@ -651,7 +665,10 @@ def test_pairing_needs_three_complete_pairs():
     [
         ({"group_a": "tumor", "group_b": "tumor"}, "Choose two different groups."),
         ({"group_a": "normal", "group_b": "blood"}, "No samples have tissue = blood."),
-        ({"trait": "age", "group_a": "60", "group_b": "52"}, "Can't compare by age: it holds numbers, not groups."),
+        (
+            {"trait": "age", "group_a": "60", "group_b": "52"},
+            "Can't compare by age: it holds numbers, not groups.",
+        ),
         ({"trait": "stage", "group_a": "IA", "group_b": "IB"}, "Unknown trait: stage."),
         ({"subset": {"stage": "IA"}}, "Unknown trait: stage."),
         ({"excluded": ["s99"]}, "Unknown sample: s99."),
@@ -766,8 +783,11 @@ cd web && npm run lint && npm run typecheck && npm test && npm run e2e -- --proj
 
 ```python
 FUNCTIONS: dict[str, Callable[..., dict]]
-    # "sample_quartiles", "qc", "pca", "compare", "pathways", "versions"; each takes the bundle first
-def run(bundle: Bundle, name: str, kwargs: Mapping[str, object] | None = None) -> str: ...
+
+
+# "sample_quartiles", "qc", "pca", "compare", "pathways", "versions"; each takes the bundle first
+def run(bundle: Bundle, name: str, kwargs: Mapping[str, object] | None = None) -> str:
+    ...
     # compact JSON (separators=(",", ":"), allow_nan=False); NaN becomes null.
     # Unknown name: ValueError("Unknown function: {name}")
 ```
@@ -820,10 +840,15 @@ def toy_bundle() -> Bundle:
         "SET_UP": [str(i) for i in range(1, 13)],  # genes 1-10 plus two unchanged ones
         "SET_OTHER": [str(i) for i in range(20, 36)],
     }
-    manifest = {"accession": "TOY", "n_genes": 40, "n_samples": 12,
-                "traits": ["tissue", "smoking", "age"]}
-    return Bundle(manifest=manifest, matrix=matrix, samples=samples, genes=genes,
-                  gene_sets=gene_sets)
+    manifest = {
+        "accession": "TOY",
+        "n_genes": 40,
+        "n_samples": 12,
+        "traits": ["tissue", "smoking", "age"],
+    }
+    return Bundle(
+        manifest=manifest, matrix=matrix, samples=samples, genes=genes, gene_sets=gene_sets
+    )
 ```
 
 - [ ] **Step 2: Write the failing tests** in `tests/test_analyses.py`:
@@ -934,12 +959,30 @@ def test_call_runs_an_analysis_on_the_loaded_dataset(mini_bundle_dir):
 ```python
 PRECOMPUTED_COMPARISONS = {  # the first is the default comparison
     "GSE10072": {
-        "tumor-vs-normal": {"trait": "tissue", "group_a": "normal", "group_b": "tumor",
-                            "subset": None, "paired": False, "excluded": []},
-        "tumor-vs-normal-paired": {"trait": "tissue", "group_a": "normal", "group_b": "tumor",
-                                   "subset": None, "paired": True, "excluded": []},
-        "current-vs-never-tumors": {"trait": "smoking", "group_a": "never", "group_b": "current",
-                                    "subset": {"tissue": "tumor"}, "paired": False, "excluded": []},
+        "tumor-vs-normal": {
+            "trait": "tissue",
+            "group_a": "normal",
+            "group_b": "tumor",
+            "subset": None,
+            "paired": False,
+            "excluded": [],
+        },
+        "tumor-vs-normal-paired": {
+            "trait": "tissue",
+            "group_a": "normal",
+            "group_b": "tumor",
+            "subset": None,
+            "paired": True,
+            "excluded": [],
+        },
+        "current-vs-never-tumors": {
+            "trait": "smoking",
+            "group_a": "never",
+            "group_b": "current",
+            "subset": {"tissue": "tumor"},
+            "paired": False,
+            "excluded": [],
+        },
     },
 }
 ```
@@ -969,7 +1012,10 @@ def test_each_precomputed_result_is_what_the_worker_returns(mini_bundle_dir):
     files = {path.name: path.read_bytes() for path in mini_bundle_dir.iterdir()}
     bundle = read_bundle(files)
     assert [result["file"] for result in manifest["results"]] == [
-        "qc.json", "pca.json", "compare.tumor-vs-normal.json", "pathways.tumor-vs-normal.json"
+        "qc.json",
+        "pca.json",
+        "compare.tumor-vs-normal.json",
+        "pathways.tumor-vs-normal.json",
     ]
     for result in manifest["results"]:
         data = files[result["file"]]
@@ -979,7 +1025,12 @@ def test_each_precomputed_result_is_what_the_worker_returns(mini_bundle_dir):
 
 def test_the_worker_downloads_only_the_inputs(mini_bundle_dir):
     manifest = json.loads((mini_bundle_dir / "manifest.json").read_text())
-    assert set(manifest["files"]) == {"expression.f32", "samples.json", "genes.json", "gene_sets.json"}
+    assert set(manifest["files"]) == {
+        "expression.f32",
+        "samples.json",
+        "genes.json",
+        "gene_sets.json",
+    }
     assert manifest["default_comparison"] == "tumor-vs-normal"
 ```
 
@@ -1033,8 +1084,9 @@ cd web && npm run build
   - **`geo_analyzer.agreement`:**
 
 ```python
-def differences(live_json: str, stored_json: str, rel_tol: float = 1e-6,
-                abs_tol: float = 1e-12) -> list[str]: ...
+def differences(
+    live_json: str, stored_json: str, rel_tol: float = 1e-6, abs_tol: float = 1e-12
+) -> list[str]: ...
 ```
 
     - Returns `[]` when the two agree: numbers within `math.isclose(rel_tol, abs_tol)`, bools compared as bools, and everything else equal.

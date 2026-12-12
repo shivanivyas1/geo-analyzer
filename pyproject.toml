@@ -8,16 +8,20 @@ version = "0.1.0"
 description = "Validated, reproducible analysis of public NCBI GEO gene-expression data"
 readme = "README.md"
 requires-python = ">=3.12"
-# Core dependencies must also work inside the browser (Pyodide): see PRD section 7.1.
+# Core dependencies must also work inside the browser (Pyodide): see PRD section 4.
 dependencies = [
     "numpy>=1.26",
     "pandas>=2.1",
+    "scipy>=1.18",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8",
     "ruff>=0.6",
+    # reference implementations the tests compare against
+    "scikit-learn>=1.5",
+    "statsmodels>=0.14",
 ]
 
 [project.scripts]
