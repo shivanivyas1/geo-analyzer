@@ -1,4 +1,6 @@
-const DEMO_HREF = "#/GSE10072/data";
+import { DEMO_ACCESSION, toHash } from "../route";
+
+const DEMO_HREF = toHash({ kind: "step", accession: DEMO_ACCESSION, step: "data" });
 
 /** The first screen: what the tool does, and the ways to start. */
 export function StartPage() {
