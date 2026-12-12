@@ -1,0 +1,29 @@
+from geo_analyzer.__main__ import main
+
+
+def test_fetch_then_prepare_from_the_command_line(tmp_path, geo_mirror, capsys):
+    data_dir = str(tmp_path / "data")
+
+    assert main(["fetch", "GSE10072", "--data-dir", data_dir, "--base-url", geo_mirror]) == 0
+    assert main(["prepare", "GSE10072", "--data-dir", data_dir]) == 0
+
+    output = capsys.readouterr().out
+    assert "pairs: 2" in output
+    assert (tmp_path / "data" / "processed" / "GSE10072" / "summary.json").exists()
+
+
+def test_prepare_before_fetch_fails_with_a_helpful_message(tmp_path, capsys):
+    exit_code = main(["prepare", "GSE10072", "--data-dir", str(tmp_path / "data")])
+
+    assert exit_code == 1
+    assert "fetch GSE10072" in capsys.readouterr().err
+
+
+def test_collapse_method_option_is_passed_through(tmp_path, geo_mirror):
+    data_dir = str(tmp_path / "data")
+    main(["fetch", "GSE10072", "--data-dir", data_dir, "--base-url", geo_mirror])
+
+    main(["prepare", "GSE10072", "--data-dir", data_dir, "--collapse", "max_iqr"])
+
+    genes_csv = (tmp_path / "data" / "processed" / "GSE10072" / "genes.csv").read_text()
+    assert "214528_s_at" in genes_csv

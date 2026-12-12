@@ -1,0 +1,20 @@
+^Annotation
+!Annotation_date = Aug 09 2016
+!Annotation_platform = GPL96
+!Annotation_platform_title = [HG-U133A] Affymetrix Human Genome U133A Array
+!Annotation_platform_organism = Homo sapiens
+#ID = ID from Platform data table
+#Gene title = Entrez Gene name
+#Gene symbol = Entrez Gene symbol
+#Gene ID = Entrez Gene identifier
+#UniGene title = Entrez UniGene name
+!platform_table_begin
+ID	Gene title	Gene symbol	Gene ID	UniGene title
+1007_s_at	microRNA 4640///discoidin domain receptor tyrosine kinase 1	MIR4640///DDR1	100616237///780	
+1053_at	replication factor C subunit 2	RFC2	5982	
+117_at	heat shock protein family A (Hsp70) member 6	HSPA6	3310	
+121_at	paired box 8	PAX8	7849	
+214528_s_at	paired box 8	PAX8	7849	
+1316_at				
+AFFX-HUMGAPDH/M33197_3_at	glyceraldehyde-3-phosphate dehydrogenase	GAPDH	2597	
+!platform_table_end
