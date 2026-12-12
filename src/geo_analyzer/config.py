@@ -47,6 +47,6 @@ HALLMARK = {
 # A gene set is tested only when this many of its genes, at least and at most, are in the data.
 GENE_SET_MIN = 10
 GENE_SET_MAX = 500
-# A gene counts as changed at FDR <= DEFAULT_FDR and |log2 fold change| >= DEFAULT_LOG2FC.
+# A gene counts as changed at FDR < DEFAULT_FDR and |log2 fold change| >= DEFAULT_LOG2FC.
 DEFAULT_FDR = 0.05
 DEFAULT_LOG2FC = 1.0

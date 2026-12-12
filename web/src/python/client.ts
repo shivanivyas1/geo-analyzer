@@ -57,7 +57,7 @@ export class PythonClient {
     return request;
   }
 
-  /** Runs one of geo_analyzer.browser.FUNCTIONS on the loaded dataset. */
+  /** Runs one of geo_analyzer.analyses.FUNCTIONS on the loaded dataset. */
   call<T>(name: string, kwargs: Record<string, unknown> = {}): Promise<T> {
     return this.send<T>({ type: "call", name, kwargs });
   }

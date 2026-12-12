@@ -32,6 +32,14 @@ def test_sample_quartiles_come_back_as_json_with_one_entry_per_sample(mini_bundl
     ]
 
 
+def test_call_runs_an_analysis_on_the_loaded_dataset(mini_bundle_dir):
+    browser.load_bundle(str(mini_bundle_dir))
+    kwargs = {"trait": "tissue", "group_a": "normal", "group_b": "tumor"}
+    result = json.loads(browser.call("compare", json.dumps(kwargs)))
+    assert result["samples_a"] == ["GSM0000002", "GSM0000004", "GSM0000006"]
+    assert len(result["log2fc"]) == 3
+
+
 def test_calling_before_loading_fails_clearly():
     with pytest.raises(RuntimeError, match="No dataset loaded"):
         browser.call("sample_quartiles")
