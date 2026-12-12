@@ -4,7 +4,7 @@ GEO Analyzer is a tested, reproducible Python pipeline for finding and validatin
 
 **Case study:** lung adenocarcinoma vs non-tumor lung tissue, and the effect of smoking ([GSE10072](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE10072)).
 
-> **Status: Milestone 1 (data layer) in progress.**
+> **Status: Milestone 2 (app skeleton) in progress.**
 > - The plan is in [PRD.md](PRD.md).
 > - Every analysis choice is explained in [docs/analysis_decisions.md](docs/analysis_decisions.md).
 
@@ -22,6 +22,7 @@ pytest --run-network      # also check the real GSE10072 download (~18 MB)
 
 python -m geo_analyzer fetch GSE10072      # download from NCBI GEO into data/raw/GSE10072/
 python -m geo_analyzer prepare GSE10072    # validate + annotate into data/processed/GSE10072/
+python -m geo_analyzer export GSE10072 --out web/public/data/GSE10072   # the web app's data bundle
 ```
 
 ## What `prepare` produces
@@ -35,16 +36,15 @@ python -m geo_analyzer prepare GSE10072    # validate + annotate into data/proce
 | `probes.csv` | Every probe, its gene, and whether it was kept (and why not) |
 | `summary.json` | Study design counts, scale check, annotation counts, input checksums |
 
-## Statistics in the browser (prototype)
+## Web app
 
-`web/stlite_spike/` is a small page that runs Python (NumPy, pandas, SciPy, Plotly) inside the browser through WebAssembly. All the computing happens in your browser, not on a server. It runs a t-test, an FDR correction and a volcano plot on synthetic data.
-
-To try it on your computer, first start a small local file server. Opening `index.html` directly as a file does not work, because browsers won't let the page load `app.py` from your disk. From the project folder, run:
+`web/` is a React app. It draws the screens; every calculation runs in Python (this package) inside the browser, through Pyodide. The site is static, so GitHub Pages can host it.
 
 ```bash
-python3 -m http.server 8000 --bind 127.0.0.1 --directory web
-# Leave this running, then open http://localhost:8000/stlite_spike/  (the first load takes ~30 s).
-# Press Ctrl+C in this terminal to stop the server.
+source .venv/bin/activate && scripts/build_web_assets.sh   # data bundle + Python wheel → web/public/
+cd web && npm install && npm run dev                       # open the link it prints
+npm test                                                   # unit tests
+npm run e2e                                                # browser tests (once: npx playwright install)
 ```
 
 ## Project layout
@@ -52,7 +52,8 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory web
 ```text
 src/geo_analyzer/   analysis library + command line (python -m geo_analyzer)
 tests/              pytest suite; tests/fixtures/ holds tiny synthetic GEO files
-web/                browser prototype (stlite)
+web/                the React app (screens and charts; Python runs in a Web Worker)
+scripts/            build_web_assets.sh: the demo data bundle and the Python wheel for web/
 docs/               analysis decision log
 data/               downloaded and processed data (not committed; recreate with the commands above)
 ```

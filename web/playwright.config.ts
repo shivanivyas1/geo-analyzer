@@ -1,0 +1,27 @@
+import { defineConfig, devices } from "@playwright/test";
+
+// The tests run against a build served under the same subpath as GitHub Pages.
+const basePath = process.env.BASE_PATH ?? "/geo-analyzer/";
+// Set E2E_BASE_URL to test a deployed site instead of a local build.
+const externalUrl = process.env.E2E_BASE_URL;
+const localUrl = `http://localhost:4173${basePath}`;
+
+export default defineConfig({
+  testDir: "e2e",
+  timeout: 90_000,
+  retries: process.env.CI ? 1 : 0,
+  use: { baseURL: externalUrl ?? localUrl },
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+  ],
+  webServer: externalUrl
+    ? undefined
+    : {
+        command: "npm run preview -- --port 4173 --strictPort",
+        url: localUrl,
+        env: { BASE_PATH: basePath },
+        reuseExistingServer: !process.env.CI,
+      },
+});
