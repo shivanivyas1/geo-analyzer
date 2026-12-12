@@ -17,7 +17,7 @@ from geo_analyzer.config import (
     GEO_BASE_URL,
     HALLMARK_GMT,
 )
-from geo_analyzer.export import export_bundle
+from geo_analyzer.export import describe_results, export_bundle
 from geo_analyzer.fetch import DownloadError, fetch_series
 from geo_analyzer.prepare import format_summary, prepare_dataset, write_prepared
 from geo_analyzer.validation import ValidationError
@@ -66,6 +66,8 @@ def _export(args: argparse.Namespace) -> int:
         f"{manifest['accession']}: {manifest['n_genes']:,} genes × "
         f"{manifest['n_samples']} samples → {args.out}"
     )
+    for line in describe_results(args.out, manifest):
+        print(f"  {line}")
     return 0
 
 

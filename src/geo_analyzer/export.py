@@ -2,15 +2,19 @@
 
     data/processed/<accession>/  ─►  manifest.json, expression.f32, samples.json, genes.json
     data/genesets/<Hallmark>.gmt ─►  gene_sets.json
+    the analyses, run on those   ─►  qc.json, pca.json, compare.<id>.json, pathways.<id>.json
 
-The format is described in ``geo_analyzer.bundle``. Nothing written holds a timestamp, so
-exporting the same prepared data again gives byte-identical files.
+The format is described in ``geo_analyzer.bundle``. The results are computed by
+``geo_analyzer.analyses.run`` on the bundle as ``read_bundle`` returns it, so they come from
+the same float32 values the browser gets. Nothing written holds a timestamp, so exporting the
+same prepared data again gives byte-identical files.
 """
 
 from __future__ import annotations
 
 import json
 import platform
+from collections.abc import Mapping
 from pathlib import Path
 
 import numpy as np
@@ -18,6 +22,7 @@ import pandas as pd
 import scipy
 
 from geo_analyzer import __version__
+from geo_analyzer.analyses import run
 from geo_analyzer.bundle import (
     BUNDLE_FORMAT_VERSION,
     GENE_SETS_FILE,
@@ -26,9 +31,17 @@ from geo_analyzer.bundle import (
     MATRIX_DTYPE,
     MATRIX_FILE,
     SAMPLES_FILE,
+    read_bundle,
     sha256_hex,
 )
-from geo_analyzer.config import HALLMARK, HALLMARK_GMT, TRAITS
+from geo_analyzer.config import (
+    DEFAULT_FDR,
+    DEFAULT_LOG2FC,
+    HALLMARK,
+    HALLMARK_GMT,
+    PRECOMPUTED_COMPARISONS,
+    TRAITS,
+)
 from geo_analyzer.genesets import parse_gmt
 
 # Copied unchanged from summary.json into the manifest.
@@ -43,10 +56,17 @@ SUMMARY_FIELDS = (
 )
 
 
-def export_bundle(processed_dir: Path, out_dir: Path, gene_sets_file: Path = HALLMARK_GMT) -> dict:
+def export_bundle(
+    processed_dir: Path,
+    out_dir: Path,
+    gene_sets_file: Path = HALLMARK_GMT,
+    comparisons: Mapping[str, Mapping] | None = None,
+) -> dict:
     """Write the bundle for one prepared dataset into ``out_dir``; return its manifest.
 
     ``gene_sets_file`` must be the Hallmark GMT file named in config (checked by SHA-256).
+    ``comparisons`` maps an id to ``compare``'s arguments; None means the dataset's
+    entry in ``PRECOMPUTED_COMPARISONS``. The first one is the app's default comparison.
     """
     folder = Path(processed_dir)
     if not (folder / "summary.json").exists():
@@ -109,13 +129,69 @@ def export_bundle(processed_dir: Path, out_dir: Path, gene_sets_file: Path = HAL
         "source": _without_download_times(summary["inputs"]),
     }
 
+    if comparisons is None:
+        comparisons = PRECOMPUTED_COMPARISONS.get(summary["accession"], {})
+    bundle = read_bundle({MANIFEST_FILE: _manifest_bytes(manifest), **contents})
+    results = {}
+    manifest["results"] = []
+    for result_id, function, kwargs in _planned_results(comparisons):
+        file = "{}.json".format(function if result_id == "default" else f"{function}.{result_id}")
+        results[file] = run(bundle, function, kwargs).encode()
+        manifest["results"].append(
+            {
+                "id": result_id,
+                "function": function,
+                "kwargs": kwargs,
+                "file": file,
+                "bytes": len(results[file]),
+                "sha256": sha256_hex(results[file]),
+            }
+        )
+    manifest["default_comparison"] = next(iter(comparisons), None)
+
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    for name, data in contents.items():
+    for name, data in {**contents, **results}.items():
         (out / name).write_bytes(data)
     # The manifest goes last: an export that stops halfway leaves no manifest behind.
-    (out / MANIFEST_FILE).write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+    (out / MANIFEST_FILE).write_bytes(_manifest_bytes(manifest))
     return manifest
+
+
+def describe_results(out_dir: Path, manifest: dict) -> list[str]:
+    """One line per precomputed quality and pathway result, for the command line."""
+    lines = []
+    for result in manifest["results"]:
+        data = json.loads((Path(out_dir) / result["file"]).read_text())
+        if result["function"] == "qc":
+            flagged = [
+                s for s, flag in zip(data["sample_id"], data["outlier"], strict=True) if flag
+            ]
+            line = f"quality: {len(flagged)} possible outlier{'' if len(flagged) == 1 else 's'}"
+            lines.append(f"{line} ({', '.join(flagged)})" if flagged else line)
+        elif result["function"] == "pathways":
+            changed, table = data["changed"], data["all"]
+            significant = sum(q is not None and q < DEFAULT_FDR for q in table["fdr"])
+            lines.append(
+                f"{result['id']}: {data['background']:,} genes tested, "
+                f"{changed['all']:,} changed ({changed['up']:,} up, {changed['down']:,} down); "
+                f"{significant} of {len(table['name'])} gene sets at FDR < {DEFAULT_FDR:g}"
+            )
+    return lines
+
+
+def _planned_results(comparisons: Mapping[str, Mapping]) -> list[tuple[str, str, dict]]:
+    """(id, function, kwargs) of every precomputed result, in file order."""
+    planned = [("default", "qc", {"excluded": []}), ("default", "pca", {"excluded": []})]
+    for comparison_id, kwargs in comparisons.items():
+        planned.append((comparison_id, "compare", dict(kwargs)))
+        pathway_kwargs = {"comparison": dict(kwargs), "fdr": DEFAULT_FDR, "log2fc": DEFAULT_LOG2FC}
+        planned.append((comparison_id, "pathways", pathway_kwargs))
+    return planned
+
+
+def _manifest_bytes(manifest: dict) -> bytes:
+    return (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()
 
 
 def columns(frame: pd.DataFrame) -> dict[str, list]:

@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from geo_analyzer.__main__ import main
-from geo_analyzer.config import HALLMARK_GMT
+from geo_analyzer.config import HALLMARK_GMT, PRECOMPUTED_COMPARISONS
 
 REPO = Path(__file__).parents[1]
 
@@ -34,7 +34,10 @@ def test_collapse_method_option_is_passed_through(tmp_path, geo_mirror):
     assert "214528_s_at" in genes_csv
 
 
-def test_export_writes_a_bundle_from_the_command_line(tmp_path, geo_mirror):
+def test_export_writes_a_bundle_from_the_command_line(
+    tmp_path, geo_mirror, capsys, monkeypatch, mini_comparisons
+):
+    monkeypatch.setitem(PRECOMPUTED_COMPARISONS, "GSE10072", mini_comparisons)
     data_dir = str(tmp_path / "data")
     main(["fetch", "GSE10072", "--data-dir", data_dir, "--base-url", geo_mirror])
     main(["prepare", "GSE10072", "--data-dir", data_dir])
@@ -44,6 +47,8 @@ def test_export_writes_a_bundle_from_the_command_line(tmp_path, geo_mirror):
     command = ["export", "GSE10072", "--data-dir", data_dir, "--out", out, "--gene-sets", gene_sets]
     assert main(command) == 0
     assert (tmp_path / "bundle" / "manifest.json").exists()
+    output = capsys.readouterr().out
+    assert "quality:" in output and "tumor-vs-normal:" in output and "genes tested" in output
 
 
 def test_export_before_prepare_fails_with_a_helpful_message(tmp_path, capsys):

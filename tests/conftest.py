@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from geo_analyzer.bundle import Bundle
-from geo_analyzer.config import HALLMARK_GMT
+from geo_analyzer.config import HALLMARK_GMT, PRECOMPUTED_COMPARISONS
 from geo_analyzer.export import export_bundle
 from geo_analyzer.fetch import fetch_series
 from geo_analyzer.prepare import prepare_dataset, write_prepared
@@ -72,11 +72,19 @@ def geo_mirror(tmp_path: Path, mini_matrix_text: str, mini_annot_text: str) -> s
 
 
 @pytest.fixture
-def export_mini():
+def mini_comparisons() -> dict:
+    """The mini data has only 2 complete pairs, so it gets the unpaired comparison only."""
+    return {"tumor-vs-normal": PRECOMPUTED_COMPARISONS["GSE10072"]["tumor-vs-normal"]}
+
+
+@pytest.fixture
+def export_mini(mini_comparisons):
     """``export_bundle`` with the repository's Hallmark file, wherever pytest runs from."""
 
     def export(processed: Path, out: Path) -> dict:
-        return export_bundle(processed, out, gene_sets_file=REPO / HALLMARK_GMT)
+        return export_bundle(
+            processed, out, gene_sets_file=REPO / HALLMARK_GMT, comparisons=mini_comparisons
+        )
 
     return export
 

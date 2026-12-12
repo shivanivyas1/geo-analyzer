@@ -50,3 +50,34 @@ GENE_SET_MAX = 500
 # A gene counts as changed at FDR < DEFAULT_FDR and |log2 fold change| >= DEFAULT_LOG2FC.
 DEFAULT_FDR = 0.05
 DEFAULT_LOG2FC = 1.0
+
+# Comparisons computed at build time and shipped in the bundle, per dataset; the first is
+# the one the app opens with.
+PRECOMPUTED_COMPARISONS = {
+    "GSE10072": {
+        "tumor-vs-normal": {
+            "trait": "tissue",
+            "group_a": "normal",
+            "group_b": "tumor",
+            "subset": None,
+            "paired": False,
+            "excluded": [],
+        },
+        "tumor-vs-normal-paired": {
+            "trait": "tissue",
+            "group_a": "normal",
+            "group_b": "tumor",
+            "subset": None,
+            "paired": True,
+            "excluded": [],
+        },
+        "current-vs-never-tumors": {
+            "trait": "smoking",
+            "group_a": "never",
+            "group_b": "current",
+            "subset": {"tissue": "tumor"},
+            "paired": False,
+            "excluded": [],
+        },
+    },
+}

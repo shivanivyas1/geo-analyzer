@@ -6,6 +6,10 @@
     genes.json       gene IDs and symbols, in matrix row order
     gene_sets.json   the gene sets pathway analysis tests: names and Entrez IDs
 
+The manifest's ``results`` lists precomputed analysis results (qc.json, pca.json,
+compare.<id>.json, pathways.<id>.json). The page reads those directly; Python reads only
+the files above, the ones in the manifest's ``files``.
+
 This module imports only numpy and the standard library, so the browser (Pyodide) can load it
 without pandas. Analysis code gets the matrix through ``read_bundle``, at build time and in the
 browser alike, so both compute from the same float32 values.

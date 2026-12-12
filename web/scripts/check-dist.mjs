@@ -1,12 +1,13 @@
 // Check a built site before it ships: the data bundle and the Python wheel are there,
 // and both size budgets from the PRD hold.
 // Usage: node scripts/check-dist.mjs <distDir>
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { gzipSync } from "node:zlib";
 
 const APP_BUDGET = 600_000; // everything outside data/, gzipped
-const DATA_BUDGET = 8_000_000; // data/, uncompressed: GitHub Pages may send binary files as they are
+// data/, gzipped: GitHub Pages sends both .json and .f32 files gzipped (checked 2026-12-12).
+const DATA_BUDGET = 8_000_000;
 const REQUIRED = ["data/GSE10072/manifest.json", "py/geo_analyzer.whl"];
 
 const dist = process.argv[2];
@@ -26,13 +27,14 @@ function* filesIn(folder) {
 let appBytes = 0;
 let dataBytes = 0;
 for (const path of filesIn(dist)) {
-  if (relative(dist, path).split(sep)[0] === "data") dataBytes += statSync(path).size;
-  else appBytes += gzipSync(readFileSync(path)).length;
+  const gzipped = gzipSync(readFileSync(path)).length;
+  if (relative(dist, path).split(sep)[0] === "data") dataBytes += gzipped;
+  else appBytes += gzipped;
 }
 
 const bytes = (n) => `${n.toLocaleString("en-US")} bytes`;
 console.log(`App code and libraries: ${bytes(appBytes)} gzipped (budget ${bytes(APP_BUDGET)})`);
-console.log(`Data: ${bytes(dataBytes)} uncompressed (budget ${bytes(DATA_BUDGET)})`);
+console.log(`Data: ${bytes(dataBytes)} gzipped (budget ${bytes(DATA_BUDGET)})`);
 
 const problems = [];
 for (const file of REQUIRED) {
@@ -44,7 +46,7 @@ if (appBytes > APP_BUDGET) {
   problems.push(`App code and libraries are ${bytes(appBytes)} gzipped, over the budget.`);
 }
 if (dataBytes > DATA_BUDGET) {
-  problems.push(`data/ is ${bytes(dataBytes)} uncompressed, over the budget.`);
+  problems.push(`data/ is ${bytes(dataBytes)} gzipped, over the budget.`);
 }
 for (const problem of problems) console.error(problem);
 process.exit(problems.length > 0 ? 1 : 0);

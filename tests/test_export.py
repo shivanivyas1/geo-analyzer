@@ -5,6 +5,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from geo_analyzer.analyses import run
+from geo_analyzer.bundle import read_bundle
 from geo_analyzer.export import columns, export_bundle
 
 
@@ -65,6 +67,33 @@ def test_export_refuses_gene_sets_that_are_not_the_hallmark_file(mini_bundle_dir
     other.write_text("SET_A\turl\t1\t2\n")
     with pytest.raises(ValueError, match="checksum mismatch"):
         export_bundle(tmp_path / "processed" / "GSE10072", tmp_path / "out", gene_sets_file=other)
+
+
+def test_each_precomputed_result_is_what_the_worker_returns(mini_bundle_dir):
+    manifest = json.loads((mini_bundle_dir / "manifest.json").read_text())
+    files = {path.name: path.read_bytes() for path in mini_bundle_dir.iterdir()}
+    bundle = read_bundle(files)
+    assert [result["file"] for result in manifest["results"]] == [
+        "qc.json",
+        "pca.json",
+        "compare.tumor-vs-normal.json",
+        "pathways.tumor-vs-normal.json",
+    ]
+    for result in manifest["results"]:
+        data = files[result["file"]]
+        assert data.decode() == run(bundle, result["function"], result["kwargs"])
+        assert (result["bytes"], result["sha256"]) == (len(data), hashlib.sha256(data).hexdigest())
+
+
+def test_the_worker_downloads_only_the_inputs(mini_bundle_dir):
+    manifest = json.loads((mini_bundle_dir / "manifest.json").read_text())
+    assert set(manifest["files"]) == {
+        "expression.f32",
+        "samples.json",
+        "genes.json",
+        "gene_sets.json",
+    }
+    assert manifest["default_comparison"] == "tumor-vs-normal"
 
 
 def test_missing_values_become_null():
