@@ -4,6 +4,7 @@
     expression.f32   the gene x sample matrix: float32, little-endian, one row per gene
     samples.json     sample metadata, one list per column, in matrix column order
     genes.json       gene IDs and symbols, in matrix row order
+    gene_sets.json   the gene sets pathway analysis tests: names and Entrez IDs
 
 This module imports only numpy and the standard library, so the browser (Pyodide) can load it
 without pandas. Analysis code gets the matrix through ``read_bundle``, at build time and in the
@@ -19,11 +20,12 @@ from dataclasses import dataclass
 
 import numpy as np
 
-BUNDLE_FORMAT_VERSION = 1
+BUNDLE_FORMAT_VERSION = 2
 MANIFEST_FILE = "manifest.json"
 MATRIX_FILE = "expression.f32"
 SAMPLES_FILE = "samples.json"
 GENES_FILE = "genes.json"
+GENE_SETS_FILE = "gene_sets.json"
 MATRIX_DTYPE = "<f4"  # float32, little-endian
 
 
@@ -35,6 +37,7 @@ class Bundle:
     matrix: np.ndarray  # genes x samples, float64
     samples: dict[str, list]  # one list per column; "sample_id" follows the matrix columns
     genes: dict[str, list]  # "gene_id" and "gene_symbol", following the matrix rows
+    gene_sets: dict[str, list[str]]  # set name -> Entrez IDs, in file order
 
 
 def sha256_hex(data: bytes) -> str:
@@ -67,7 +70,16 @@ def read_bundle(files: Mapping[str, bytes]) -> Bundle:
         raise _mismatch(SAMPLES_FILE)
     if len(genes["gene_id"]) != n_genes:
         raise _mismatch(GENES_FILE)
-    return Bundle(manifest, matrix.astype(np.float64), samples, genes)
+    gene_sets = json.loads(_require(files, GENE_SETS_FILE))
+    if len(gene_sets["name"]) != len(gene_sets["gene_ids"]):
+        raise _mismatch(GENE_SETS_FILE)
+    return Bundle(
+        manifest,
+        matrix.astype(np.float64),
+        samples,
+        genes,
+        dict(zip(gene_sets["name"], gene_sets["gene_ids"], strict=True)),
+    )
 
 
 def _require(files: Mapping[str, bytes], name: str) -> bytes:

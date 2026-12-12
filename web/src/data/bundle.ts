@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { assetUrl } from "../assetUrl";
 
 /** The bundle format this version reads (geo_analyzer.bundle.BUNDLE_FORMAT_VERSION). */
-export const BUNDLE_FORMAT_VERSION = 1;
+export const BUNDLE_FORMAT_VERSION = 2;
 
 /** manifest.json of a data bundle, as geo_analyzer.export writes it. */
 export interface Manifest {
-  format_version: 1;
+  format_version: 2;
   accession: string;
   title: string;
   platform: string;

@@ -11,7 +11,12 @@ import argparse
 import sys
 from pathlib import Path
 
-from geo_analyzer.config import DEFAULT_COLLAPSE_METHOD, DEFAULT_DATA_DIR, GEO_BASE_URL
+from geo_analyzer.config import (
+    DEFAULT_COLLAPSE_METHOD,
+    DEFAULT_DATA_DIR,
+    GEO_BASE_URL,
+    HALLMARK_GMT,
+)
 from geo_analyzer.export import export_bundle
 from geo_analyzer.fetch import DownloadError, fetch_series
 from geo_analyzer.prepare import format_summary, prepare_dataset, write_prepared
@@ -54,7 +59,9 @@ def _prepare(args: argparse.Namespace) -> int:
 
 
 def _export(args: argparse.Namespace) -> int:
-    manifest = export_bundle(args.data_dir / "processed" / args.accession, args.out)
+    manifest = export_bundle(
+        args.data_dir / "processed" / args.accession, args.out, gene_sets_file=args.gene_sets
+    )
     print(
         f"{manifest['accession']}: {manifest['n_genes']:,} genes × "
         f"{manifest['n_samples']} samples → {args.out}"
@@ -94,6 +101,12 @@ def _build_parser() -> argparse.ArgumentParser:
         "export", parents=[common], help="write the data bundle the web app downloads"
     )
     export.add_argument("--out", type=Path, required=True, help="folder to write the bundle to")
+    export.add_argument(
+        "--gene-sets",
+        type=Path,
+        default=HALLMARK_GMT,
+        help=f"the Hallmark gene set file (default: {HALLMARK_GMT})",
+    )
     export.set_defaults(handler=_export)
     return parser
 

@@ -1,4 +1,9 @@
+from pathlib import Path
+
 from geo_analyzer.__main__ import main
+from geo_analyzer.config import HALLMARK_GMT
+
+REPO = Path(__file__).parents[1]
 
 
 def test_fetch_then_prepare_from_the_command_line(tmp_path, geo_mirror, capsys):
@@ -34,9 +39,10 @@ def test_export_writes_a_bundle_from_the_command_line(tmp_path, geo_mirror):
     main(["fetch", "GSE10072", "--data-dir", data_dir, "--base-url", geo_mirror])
     main(["prepare", "GSE10072", "--data-dir", data_dir])
 
-    assert (
-        main(["export", "GSE10072", "--data-dir", data_dir, "--out", str(tmp_path / "bundle")]) == 0
-    )
+    out = str(tmp_path / "bundle")
+    gene_sets = str(REPO / HALLMARK_GMT)
+    command = ["export", "GSE10072", "--data-dir", data_dir, "--out", out, "--gene-sets", gene_sets]
+    assert main(command) == 0
     assert (tmp_path / "bundle" / "manifest.json").exists()
 
 

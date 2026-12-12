@@ -27,22 +27,44 @@ def test_tables_are_stored_column_by_column_in_matrix_order(mini_bundle_dir):
 def test_manifest_describes_the_dataset_and_checksums_each_file(mini_bundle_dir):
     manifest = json.loads((mini_bundle_dir / "manifest.json").read_text())
     raw = (mini_bundle_dir / "expression.f32").read_bytes()
-    assert manifest["format_version"] == 1
+    assert manifest["format_version"] == 2
     assert (manifest["accession"], manifest["n_genes"], manifest["n_samples"]) == ("GSE10072", 3, 6)
     assert manifest["tissue_counts"] == {"normal": 3, "tumor": 3}
     assert manifest["pubmed_ids"] == ["18297132"]
-    assert set(manifest["files"]) == {"expression.f32", "genes.json", "samples.json"}
+    assert set(manifest["files"]) == {
+        "expression.f32",
+        "genes.json",
+        "samples.json",
+        "gene_sets.json",
+    }
     assert manifest["files"]["expression.f32"] == {
         "bytes": 72,
         "sha256": hashlib.sha256(raw).hexdigest(),
     }
-    assert set(manifest["software"]) == {"geo_analyzer", "numpy", "pandas", "python"}
+    assert set(manifest["software"]) == {"geo_analyzer", "numpy", "pandas", "python", "scipy"}
+    assert manifest["traits"] == ["tissue", "smoking", "sex", "age", "stage"]
+    assert manifest["gene_sets"]["version"] == "2026.2.Hs"
 
 
-def test_exporting_twice_gives_identical_files(mini_bundle_dir, tmp_path):
-    export_bundle(tmp_path / "processed" / "GSE10072", tmp_path / "again")
+def test_exporting_twice_gives_identical_files(mini_bundle_dir, tmp_path, export_mini):
+    export_mini(tmp_path / "processed" / "GSE10072", tmp_path / "again")
     for path in mini_bundle_dir.iterdir():
         assert (tmp_path / "again" / path.name).read_bytes() == path.read_bytes()
+
+
+def test_gene_sets_are_stored_column_by_column(mini_bundle_dir):
+    gene_sets = json.loads((mini_bundle_dir / "gene_sets.json").read_text())
+    assert list(gene_sets) == ["name", "gene_ids"]
+    assert len(gene_sets["name"]) == 50
+    assert gene_sets["name"][0] == "HALLMARK_ADIPOGENESIS"
+    assert gene_sets["gene_ids"][0][:2] == ["19", "11194"]
+
+
+def test_export_refuses_gene_sets_that_are_not_the_hallmark_file(mini_bundle_dir, tmp_path):
+    other = tmp_path / "other.gmt"
+    other.write_text("SET_A\turl\t1\t2\n")
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        export_bundle(tmp_path / "processed" / "GSE10072", tmp_path / "out", gene_sets_file=other)
 
 
 def test_missing_values_become_null():

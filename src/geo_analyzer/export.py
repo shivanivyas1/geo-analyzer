@@ -1,6 +1,7 @@
 """Write a prepared dataset as the data bundle the web app downloads.
 
     data/processed/<accession>/  ─►  manifest.json, expression.f32, samples.json, genes.json
+    data/genesets/<Hallmark>.gmt ─►  gene_sets.json
 
 The format is described in ``geo_analyzer.bundle``. Nothing written holds a timestamp, so
 exporting the same prepared data again gives byte-identical files.
@@ -14,10 +15,12 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import scipy
 
 from geo_analyzer import __version__
 from geo_analyzer.bundle import (
     BUNDLE_FORMAT_VERSION,
+    GENE_SETS_FILE,
     GENES_FILE,
     MANIFEST_FILE,
     MATRIX_DTYPE,
@@ -25,6 +28,8 @@ from geo_analyzer.bundle import (
     SAMPLES_FILE,
     sha256_hex,
 )
+from geo_analyzer.config import HALLMARK, HALLMARK_GMT, TRAITS
+from geo_analyzer.genesets import parse_gmt
 
 # Copied unchanged from summary.json into the manifest.
 SUMMARY_FIELDS = (
@@ -38,13 +43,22 @@ SUMMARY_FIELDS = (
 )
 
 
-def export_bundle(processed_dir: Path, out_dir: Path) -> dict:
-    """Write the bundle for one prepared dataset into ``out_dir``; return its manifest."""
+def export_bundle(processed_dir: Path, out_dir: Path, gene_sets_file: Path = HALLMARK_GMT) -> dict:
+    """Write the bundle for one prepared dataset into ``out_dir``; return its manifest.
+
+    ``gene_sets_file`` must be the Hallmark GMT file named in config (checked by SHA-256).
+    """
     folder = Path(processed_dir)
     if not (folder / "summary.json").exists():
         raise FileNotFoundError(
             f"No prepared data in {folder}. Run first: python -m geo_analyzer prepare {folder.name}"
         )
+    gmt = Path(gene_sets_file).read_bytes()
+    if sha256_hex(gmt) != HALLMARK["sha256"]:
+        raise ValueError(
+            f"{gene_sets_file} is not the Hallmark {HALLMARK['version']} file (checksum mismatch)."
+        )
+    gene_sets = parse_gmt(gmt.decode())
     summary = json.loads((folder / "summary.json").read_text())
     metadata = pd.read_csv(folder / "metadata.csv", index_col="sample_id")
     # Entrez IDs are labels, not numbers: read them as text.
@@ -63,6 +77,9 @@ def export_bundle(processed_dir: Path, out_dir: Path) -> dict:
         MATRIX_FILE: expression.to_numpy(dtype=np.float64).astype(MATRIX_DTYPE).tobytes(order="C"),
         SAMPLES_FILE: _compact_json(columns(metadata)),
         GENES_FILE: _compact_json(columns(genes.loc[expression.index, ["gene_symbol"]])),
+        GENE_SETS_FILE: _compact_json(
+            {"name": list(gene_sets), "gene_ids": list(gene_sets.values())}
+        ),
     }
     manifest = {
         "format_version": BUNDLE_FORMAT_VERSION,
@@ -76,6 +93,8 @@ def export_bundle(processed_dir: Path, out_dir: Path) -> dict:
             "rows": "genes",
             "columns": "samples",
         },
+        "traits": [trait for trait in TRAITS if trait in metadata.columns],
+        "gene_sets": {**HALLMARK, "file": GENE_SETS_FILE},
         "files": {
             name: {"bytes": len(data), "sha256": sha256_hex(data)}
             for name, data in contents.items()
@@ -85,6 +104,7 @@ def export_bundle(processed_dir: Path, out_dir: Path) -> dict:
             "numpy": np.__version__,
             "pandas": pd.__version__,
             "python": platform.python_version(),
+            "scipy": scipy.__version__,
         },
         "source": _without_download_times(summary["inputs"]),
     }

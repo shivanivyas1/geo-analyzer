@@ -1,4 +1,4 @@
-/** The Python worker: loads Pyodide, NumPy and the geo_analyzer wheel in the background,
+/** The Python worker: loads Pyodide, NumPy, SciPy and the geo_analyzer wheel in the background,
  *  then answers the page's requests through geo_analyzer.browser. */
 import type { PyodideAPI } from "pyodide";
 import { assetUrl } from "../assetUrl";
@@ -56,8 +56,8 @@ async function startPython(): Promise<Python> {
   }
   const pyodide = await loadPyodide();
 
-  progress("Loading NumPy…");
-  await pyodide.loadPackage(["numpy"]);
+  progress("Loading NumPy and SciPy…");
+  await pyodide.loadPackage(["numpy", "scipy"]);
 
   progress("Installing the analysis code…");
   const wheel = await download("py/geo_analyzer.whl", "the analysis code");
@@ -73,7 +73,7 @@ const python = startPython();
 python.then(
   ({ pyodide }) => {
     const versions = pyodide.runPython(
-      "import sys, numpy; f'Python {sys.version.split()[0]}, NumPy {numpy.__version__}'",
+      "import sys, numpy, scipy; f'Python {sys.version.split()[0]}, NumPy {numpy.__version__}, SciPy {scipy.__version__}'",
     );
     post({ type: "status", state: "ready", detail: `${versions}, Pyodide ${pyodide.version}` });
   },

@@ -38,7 +38,13 @@ def test_a_damaged_matrix_is_refused(files, damage):
 
 def test_a_newer_bundle_format_is_refused(files):
     manifest = json.loads(files["manifest.json"])
-    manifest["format_version"] = 2
+    manifest["format_version"] = 3
     files["manifest.json"] = json.dumps(manifest).encode()
-    with pytest.raises(ValueError, match="format 2"):
+    with pytest.raises(ValueError, match="format 3"):
         read_bundle(files)
+
+
+def test_reading_a_bundle_gives_back_its_gene_sets(files):
+    gene_sets = read_bundle(files).gene_sets
+    assert len(gene_sets) == 50
+    assert gene_sets["HALLMARK_ADIPOGENESIS"][:2] == ["19", "11194"]

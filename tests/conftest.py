@@ -9,11 +9,13 @@ from pathlib import Path
 
 import pytest
 
+from geo_analyzer.config import HALLMARK_GMT
 from geo_analyzer.export import export_bundle
 from geo_analyzer.fetch import fetch_series
 from geo_analyzer.prepare import prepare_dataset, write_prepared
 
 FIXTURES = Path(__file__).parent / "fixtures"
+REPO = Path(__file__).parents[1]
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -68,11 +70,21 @@ def geo_mirror(tmp_path: Path, mini_matrix_text: str, mini_annot_text: str) -> s
 
 
 @pytest.fixture
-def mini_bundle_dir(tmp_path: Path, geo_mirror: str) -> Path:
+def export_mini():
+    """``export_bundle`` with the repository's Hallmark file, wherever pytest runs from."""
+
+    def export(processed: Path, out: Path) -> dict:
+        return export_bundle(processed, out, gene_sets_file=REPO / HALLMARK_GMT)
+
+    return export
+
+
+@pytest.fixture
+def mini_bundle_dir(tmp_path: Path, geo_mirror: str, export_mini) -> Path:
     """The mini fixture fetched, prepared and exported as a web bundle."""
     fetch_series("GSE10072", tmp_path / "raw", base_url=geo_mirror)
     write_prepared(
         prepare_dataset("GSE10072", tmp_path / "raw"), tmp_path / "processed" / "GSE10072"
     )
-    export_bundle(tmp_path / "processed" / "GSE10072", tmp_path / "bundle")
+    export_mini(tmp_path / "processed" / "GSE10072", tmp_path / "bundle")
     return tmp_path / "bundle"
