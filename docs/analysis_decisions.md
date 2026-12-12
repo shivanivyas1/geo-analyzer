@@ -79,3 +79,16 @@ You should be able to explain each entry in an interview without notes.
   - Every downloaded file is recorded with a SHA-256 checksum in `manifest.json`, and `prepare` refuses files that changed after download.
   - Compressed outputs use a fixed timestamp, so reruns produce byte-identical files.
 - **Why:** "the same input gives the same output" should be something you can prove, not something you assume.
+
+## D9. Summarize each sample by its quartiles; whiskers show the full range
+
+- **Decision:**
+  - Each sample's values are summarized by their minimum, quartiles and maximum. Quartiles use linear interpolation: numpy's default, which is R's `quantile()` type 7.
+  - On the Quality step's boxplot, the whiskers span the minimum to the maximum.
+- **Alternatives:**
+  - Tukey's hinges, as in R's `boxplot()` and `fivenum()`
+  - whiskers at 1.5 × IQR, with values beyond them drawn as outlier dots
+- **Why:**
+  - Type 7 is what most people get from R or Python, so anyone can check the numbers.
+  - With thousands of genes per sample, 1.5 × IQR whiskers would show hundreds of ordinary genes as outlier dots. These boxes exist to compare whole samples, not single genes.
+- **Effect:** used by the Quality step's chart of every sample's values (`geo_analyzer.qc.sample_quartiles`).
