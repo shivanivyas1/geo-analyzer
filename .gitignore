@@ -21,3 +21,11 @@ site/
 
 # Brainstorming mockups (local only)
 .superpowers/
+
+# Web app (generated)
+web/node_modules/
+web/dist/
+web/public/data/
+web/public/py/
+web/playwright-report/
+web/test-results/
