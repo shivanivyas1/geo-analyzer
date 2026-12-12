@@ -112,3 +112,7 @@ def test_text_summary_states_the_key_numbers(raw_dir):
     assert "6 (normal 3, tumor 3)" in text
     assert "4 patients" in text
     assert "pairs: 2" in text
+
+
+def test_summary_records_the_pubmed_id(raw_dir):
+    assert prepare_dataset("GSE10072", raw_dir).summary["pubmed_ids"] == ["18297132"]

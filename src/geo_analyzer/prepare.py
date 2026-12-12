@@ -103,6 +103,7 @@ def prepare_dataset(
         "accession": accession,
         "title": matrix.series.get("title", [""])[0],
         "platform": platform,
+        "pubmed_ids": matrix.series.get("pubmed_id", []),
         "annotation_file": {
             "platform": annotation.platform,
             "title": annotation.title,

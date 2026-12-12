@@ -2,6 +2,7 @@
 
 python -m geo_analyzer fetch GSE10072      # download from NCBI GEO into data/raw/
 python -m geo_analyzer prepare GSE10072    # validate + annotate into data/processed/
+python -m geo_analyzer export GSE10072 --out web/public/data/GSE10072   # the web app's data bundle
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ import sys
 from pathlib import Path
 
 from geo_analyzer.config import DEFAULT_COLLAPSE_METHOD, DEFAULT_DATA_DIR, GEO_BASE_URL
+from geo_analyzer.export import export_bundle
 from geo_analyzer.fetch import DownloadError, fetch_series
 from geo_analyzer.prepare import format_summary, prepare_dataset, write_prepared
 from geo_analyzer.validation import ValidationError
@@ -51,6 +53,15 @@ def _prepare(args: argparse.Namespace) -> int:
     return 0
 
 
+def _export(args: argparse.Namespace) -> int:
+    manifest = export_bundle(args.data_dir / "processed" / args.accession, args.out)
+    print(
+        f"{manifest['accession']}: {manifest['n_genes']:,} genes × "
+        f"{manifest['n_samples']} samples → {args.out}"
+    )
+    return 0
+
+
 def _build_parser() -> argparse.ArgumentParser:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("accession", help="GEO series accession, e.g. GSE10072")
@@ -78,6 +89,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="how to pick one probe per gene (default: max_mean)",
     )
     prepare.set_defaults(handler=_prepare)
+
+    export = commands.add_parser(
+        "export", parents=[common], help="write the data bundle the web app downloads"
+    )
+    export.add_argument("--out", type=Path, required=True, help="folder to write the bundle to")
+    export.set_defaults(handler=_export)
     return parser
 
 

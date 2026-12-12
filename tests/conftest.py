@@ -9,6 +9,10 @@ from pathlib import Path
 
 import pytest
 
+from geo_analyzer.export import export_bundle
+from geo_analyzer.fetch import fetch_series
+from geo_analyzer.prepare import prepare_dataset, write_prepared
+
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
@@ -61,3 +65,14 @@ def make_geo_mirror(root: Path, matrix_text: str, annot_text: str) -> str:
 def geo_mirror(tmp_path: Path, mini_matrix_text: str, mini_annot_text: str) -> str:
     """A local GEO copy holding the mini fixtures, as a file:// base URL."""
     return make_geo_mirror(tmp_path / "geo_mirror", mini_matrix_text, mini_annot_text)
+
+
+@pytest.fixture
+def mini_bundle_dir(tmp_path: Path, geo_mirror: str) -> Path:
+    """The mini fixture fetched, prepared and exported as a web bundle."""
+    fetch_series("GSE10072", tmp_path / "raw", base_url=geo_mirror)
+    write_prepared(
+        prepare_dataset("GSE10072", tmp_path / "raw"), tmp_path / "processed" / "GSE10072"
+    )
+    export_bundle(tmp_path / "processed" / "GSE10072", tmp_path / "bundle")
+    return tmp_path / "bundle"

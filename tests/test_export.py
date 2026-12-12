@@ -1,0 +1,57 @@
+import hashlib
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from geo_analyzer.export import columns, export_bundle
+
+
+def test_matrix_is_little_endian_float32_with_one_row_per_gene(mini_bundle_dir):
+    raw = (mini_bundle_dir / "expression.f32").read_bytes()
+    matrix = np.frombuffer(raw, dtype="<f4").reshape(3, 6)
+    assert matrix[1].tolist() == [7.0, 6.0, 7.5, 6.5, 7.25, 6.25]  # gene 5982, RFC2
+
+
+def test_tables_are_stored_column_by_column_in_matrix_order(mini_bundle_dir):
+    samples = json.loads((mini_bundle_dir / "samples.json").read_text())
+    genes = json.loads((mini_bundle_dir / "genes.json").read_text())
+    assert list(samples)[0] == "sample_id"
+    assert samples["sample_id"] == [f"GSM000000{i}" for i in range(1, 7)]
+    assert samples["tissue"] == ["tumor", "normal", "tumor", "normal", "tumor", "normal"]
+    assert samples["age"] == [65, 65, 70, 70, 58, 61]
+    assert genes == {"gene_id": ["3310", "5982", "7849"], "gene_symbol": ["HSPA6", "RFC2", "PAX8"]}
+
+
+def test_manifest_describes_the_dataset_and_checksums_each_file(mini_bundle_dir):
+    manifest = json.loads((mini_bundle_dir / "manifest.json").read_text())
+    raw = (mini_bundle_dir / "expression.f32").read_bytes()
+    assert manifest["format_version"] == 1
+    assert (manifest["accession"], manifest["n_genes"], manifest["n_samples"]) == ("GSE10072", 3, 6)
+    assert manifest["tissue_counts"] == {"normal": 3, "tumor": 3}
+    assert manifest["pubmed_ids"] == ["18297132"]
+    assert set(manifest["files"]) == {"expression.f32", "genes.json", "samples.json"}
+    assert manifest["files"]["expression.f32"] == {
+        "bytes": 72,
+        "sha256": hashlib.sha256(raw).hexdigest(),
+    }
+    assert set(manifest["software"]) == {"geo_analyzer", "numpy", "pandas", "python"}
+
+
+def test_exporting_twice_gives_identical_files(mini_bundle_dir, tmp_path):
+    export_bundle(tmp_path / "processed" / "GSE10072", tmp_path / "again")
+    for path in mini_bundle_dir.iterdir():
+        assert (tmp_path / "again" / path.name).read_bytes() == path.read_bytes()
+
+
+def test_missing_values_become_null():
+    frame = pd.DataFrame(
+        {"age": [61.0, np.nan], "stage": ["IA", None]}, index=pd.Index(["a", "b"], name="sample_id")
+    )
+    assert columns(frame) == {"sample_id": ["a", "b"], "age": [61.0, None], "stage": ["IA", None]}
+
+
+def test_export_without_prepared_data_says_what_to_run(tmp_path):
+    with pytest.raises(FileNotFoundError, match="prepare GSE10072"):
+        export_bundle(tmp_path / "processed" / "GSE10072", tmp_path / "bundle")

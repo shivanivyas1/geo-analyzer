@@ -1,4 +1,5 @@
 !Series_title	"MINI TEST FIXTURE modeled on GSE10072 (synthetic values, not real data)"
+!Series_pubmed_id	"18297132"
 !Series_geo_accession	"GSE10072"
 !Series_summary	"First summary line."
 !Series_summary	"Keywords: test fixture"
