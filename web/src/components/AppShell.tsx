@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { type Route, toHash } from "../route";
 import { STEPS, stepById } from "../steps/steps";
+import { StepErrorBoundary } from "./StepErrorBoundary";
 import { TopBar } from "./TopBar";
 
 type StepRoute = Extract<Route, { kind: "step" }>;
@@ -87,7 +88,12 @@ export function AppShell({ route, children }: { route: StepRoute; children: Reac
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1 px-4 py-8 sm:px-8 md:py-10 lg:px-12">{children}</main>
+        <main className="min-w-0 flex-1 px-4 py-8 sm:px-8 md:py-10 lg:px-12">
+          {/* Keyed by step, so moving to another step clears an error. */}
+          <StepErrorBoundary key={route.step} step={current}>
+            {children}
+          </StepErrorBoundary>
+        </main>
       </div>
     </>
   );
