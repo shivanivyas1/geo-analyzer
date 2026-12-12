@@ -47,6 +47,10 @@ npm test                                                   # unit tests
 npm run e2e                                                # browser tests (once: npx playwright install)
 ```
 
+## Deploying
+
+Pushes to `main` deploy the site to GitHub Pages, once every test passes (the CI workflow in `.github/workflows/ci.yml`). In the repository's Settings → Pages, the Source must be "GitHub Actions".
+
 ## Project layout
 
 ```text
