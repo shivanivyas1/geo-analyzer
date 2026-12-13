@@ -31,7 +31,14 @@ test("the trait table fits a laptop screen and its legend fits a phone", async (
   await page.setViewportSize({ width: 1280, height: 1600 });
   await page.goto("./#/GSE10072/sample-map");
   const table = page.getByTestId("association-table");
-  await expect(table.getByRole("columnheader", { name: "PC5" })).toBeInViewport({ ratio: 1 });
+  await expect(table.getByRole("columnheader", { name: "PC5" })).toBeVisible();
+  // Fits means nothing to scroll sideways. A viewport ratio of 1 would also fail on WebKit,
+  // whose clip rounds the table's fractional left edge and shaves a fraction of a pixel.
+  const overflow = await table.evaluate((element) => {
+    const scroller = element.closest(".overflow-x-auto") as HTMLElement;
+    return scroller.scrollWidth - scroller.clientWidth;
+  });
+  expect(overflow).toBe(0);
   const smoking = await table.getByRole("row", { name: /^Smoking/ }).boundingBox();
   const age = await table.getByRole("row", { name: /^Age/ }).boundingBox();
   expect(smoking?.height).toBe(age?.height);
