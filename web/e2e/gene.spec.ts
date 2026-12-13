@@ -115,3 +115,17 @@ test("if SciPy can't be downloaded, the panel says so in plain words", async ({
     { timeout: 60_000 },
   );
 });
+
+test("closing one gene's panel just as another gene is linked leaves the new panel open", async ({
+  page,
+}) => {
+  await page.goto(SPP1);
+  await expect(page.getByRole("dialog", { name: "SPP1" })).toBeVisible();
+  // The close event comes a moment after the dialog closes; by then the link names TP53.
+  await page.evaluate(() => {
+    document.querySelector("dialog")?.close();
+    window.location.hash = "#/GSE10072/compare?gene=7157";
+  });
+  await expect(page.getByRole("dialog", { name: "TP53" })).toBeVisible();
+  await expect(page).toHaveURL(/gene=7157/);
+});

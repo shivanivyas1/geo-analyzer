@@ -6,7 +6,7 @@ import type { CompareResult, GeneResult, Genes } from "../data/types";
 import { formatFixed, formatP, formatSigned } from "../format";
 import { usePythonStatus } from "../python";
 import { usePythonCall } from "../python/usePythonCall";
-import { useSettings } from "../route";
+import { parseHash, useSettings } from "../route";
 import { log2Cutoff, type Settings } from "../settings";
 import { classify, comparisonLabel, describeResults } from "../steps/compare";
 import { geneOption } from "../steps/geneChart";
@@ -29,7 +29,12 @@ export function GenePanel({ accession, geneId }: { accession: string; geneId: st
     const element = dialog.current;
     if (!element) return;
     if (!element.open) element.showModal();
-    const onClose = () => change({ gene: null });
+    // The close event comes a moment after the dialog closes. If the link names another gene
+    // by then, that gene's panel is opening, so it stays in the link.
+    const onClose = () => {
+      const route = parseHash(window.location.hash);
+      if (route.kind === "step" && route.settings.gene === geneId) change({ gene: null });
+    };
     // A click on the backdrop lands on the dialog itself; the panel's content covers the rest.
     // Only a click that also started there closes it, so a text selection dragged out doesn't.
     let pressedOutside = false;
@@ -47,7 +52,7 @@ export function GenePanel({ accession, geneId }: { accession: string; geneId: st
       element.removeEventListener("pointerdown", onPointerDown);
       element.removeEventListener("click", onClick);
     };
-  }, [change]);
+  }, [change, geneId]);
 
   const { manifest, error: manifestError } = useManifest(accession);
   const genes = useJson<Genes>(accession, "genes.json");
