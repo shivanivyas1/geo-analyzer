@@ -1,4 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
+import { useManifest } from "../data/bundle";
+import { pickComparison, prefetchJson } from "../data/results";
 import { type Route, toHash } from "../route";
 import { STEPS, stepById } from "../steps/steps";
 import { StepErrorBoundary } from "./StepErrorBoundary";
@@ -19,6 +21,7 @@ export function AppShell({ route, children }: { route: StepRoute; children: Reac
   useEffect(() => {
     seen.add(`${route.accession}/${route.step}`);
   }, [route.accession, route.step]);
+  usePrefetch(route);
 
   return (
     <>
@@ -68,7 +71,7 @@ export function AppShell({ route, children }: { route: StepRoute; children: Reac
                     return (
                       <li key={step.id}>
                         <a
-                          href={toHash({ kind: "step", accession: route.accession, step: step.id })}
+                          href={toHash({ ...route, step: step.id })}
                           aria-current={isCurrent ? "page" : undefined}
                           onClick={() => setMenuOpen(false)}
                           className={`flex items-center gap-3 rounded-lg px-2.5 py-2 text-[15px] ${FOCUS} ${
@@ -109,6 +112,29 @@ export function AppShell({ route, children }: { route: StepRoute; children: Reac
       </div>
     </>
   );
+}
+
+/** Once the manifest is in, starts downloading what the steps draw from, so each step opens
+ *  with its results ready: the gene and sample tables, the stored quality and map results, and
+ *  the comparison in the link (the default one when the link names none). */
+function usePrefetch(route: StepRoute) {
+  const { manifest } = useManifest(route.accession);
+  const comparisonId = route.settings.comparison;
+  useEffect(() => {
+    if (!manifest) return;
+    const comparison = pickComparison(manifest, comparisonId);
+    const pathways = manifest.results
+      .filter((record) => record.function === "pathways" && record.id === comparison.id)
+      .map((record) => record.file);
+    prefetchJson(manifest.accession, [
+      "genes.json",
+      "samples.json",
+      "qc.json",
+      "pca.json",
+      comparison.file,
+      ...pathways,
+    ]);
+  }, [manifest, comparisonId]);
 }
 
 function Check() {

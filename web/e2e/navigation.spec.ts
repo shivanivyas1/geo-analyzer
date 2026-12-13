@@ -46,3 +46,12 @@ test("on a phone the step list folds into a menu", async ({ page }) => {
   await quality.click();
   await expect(page).toHaveURL(/#\/GSE10072\/quality$/);
 });
+
+test("settings in the link carry across steps", async ({ page }) => {
+  await page.goto("./#/GSE10072/sample-map?x=3");
+  await page
+    .getByRole("navigation", { name: "Steps" })
+    .getByRole("link", { name: /Compare groups/ })
+    .click();
+  await expect(page).toHaveURL(/#\/GSE10072\/compare\?x=3$/);
+});
