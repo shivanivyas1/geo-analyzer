@@ -60,3 +60,16 @@ test("printing hides the app around the report", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Samples (CSV)" })).toBeHidden();
   await expect(page.getByTestId("methods")).toBeVisible();
 });
+
+test("a download waits for its table: without Python, other cutoffs have no gene sets to save", async ({
+  page,
+  context,
+}) => {
+  await context.route("https://cdn.jsdelivr.net/**", (route) => route.abort());
+  await page.goto(`${REPORT}?fc=1.5`);
+  await expect(page.getByTestId("report")).toContainText("Python couldn't load", {
+    timeout: 30_000,
+  });
+  await expect(page.getByRole("button", { name: "Gene sets (CSV)" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "All genes (CSV)" })).toBeEnabled();
+});

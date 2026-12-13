@@ -224,7 +224,7 @@ Each milestone ends with all tests passing. From M2 on, the live site updates.
 | M1 ✓ | GSE10072 data layer: download, parse, validate, map probes to genes; CLI; 85 tests; CI | Done 2026-12-12 |
 | M2 ✓ | Skeleton: the React app in the chosen layout with empty steps; a minimal demo bundle (metadata and expression matrix) exported by the pipeline; the Pyodide worker loading in the background with the status badge; one real Python call on the GSE10072 matrix, shown on screen; deployed to GitHub Pages | Done 2026-12-12 |
 | M3 ✓ | Python analysis: quality, PCA, compare (Welch, paired, BH), pathways (ORA), the bundle export command, and the worker functions | Done 2026-12-13 |
-| M4 ✓ | The six steps on the demo: every plot and table, gene search, explanations, report download. The visual style (colors, fonts, light or dark) is chosen with the owner from mockups before the screens are built | Done 2026-12-13. Gzipped: app 516,988 bytes, data 7,451,473 bytes |
+| M4 ✓ | The six steps on the demo: every plot and table, gene search, explanations, report download. The visual style (colors, fonts, light or dark) is chosen with the owner from mockups before the screens are built | Done 2026-12-13. Gzipped: app 517,075 bytes, data 7,451,473 bytes |
 | M5 | Recalculation in the browser: leave out samples; change the groups, subset, pairing or method; self-check | Recalculation ≤ 3 s; the self-check passes in CI |
 | M6 | Moderated t, validated against limma | The section 7 criteria are met |
 | M7 | Load any GEO dataset by accession | Works on GSE10072, GSE32863 (Illumina) and GSE19804 (Affymetrix); clear messages for unsupported series |
@@ -258,4 +258,4 @@ Possible later: replication across cohorts, a smoking analysis, and GSEA.
 | What the product is | A guided analysis tool | A case-study site: a report people read, not a tool they use. Its findings live on in the demo's report |
 | Layout | Step list on the left | One step at a time: going back is slow. One long scrolling page: long, and slow with many plots |
 | Charts | ECharts | Plotly.js: four times larger (1.49 MB vs 0.37 MB compressed) |
-        
+                      

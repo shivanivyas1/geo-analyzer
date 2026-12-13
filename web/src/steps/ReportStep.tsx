@@ -109,14 +109,17 @@ function Report({ accession, manifest }: { accession: string; manifest: Manifest
         </button>
         <DownloadButton
           label="Samples (CSV)"
+          disabled={!samples.data}
           onClick={() => samples.data && save("samples.csv", samplesCsv(samples.data), csv)}
         />
         <DownloadButton
           label="Quality (CSV)"
+          disabled={!qc.data}
           onClick={() => qc.data && save("quality.csv", qualityCsv(qc.data), csv)}
         />
         <DownloadButton
           label="All genes (CSV)"
+          disabled={!result.data || !genes.data || !classes}
           onClick={() =>
             result.data &&
             genes.data &&
@@ -130,6 +133,7 @@ function Report({ accession, manifest }: { accession: string; manifest: Manifest
         />
         <DownloadButton
           label="Gene sets (CSV)"
+          disabled={!sets || !genes.data}
           onClick={() =>
             sets &&
             genes.data &&
