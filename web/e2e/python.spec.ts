@@ -18,3 +18,15 @@ test("if Python can't load, the app still works and the badge says so", async ({
     timeout: 30_000,
   });
 });
+
+test("a SciPy download that fails once is tried again", async ({ page, context }) => {
+  let aborted = 0;
+  await context.route("**/scipy-*.whl", (route) => {
+    if (aborted > 0) return route.continue();
+    aborted += 1;
+    return route.abort();
+  });
+  await page.goto("./#/GSE10072/data");
+  await expect(page.getByTestId("python-status")).toHaveText("Python ready", { timeout: 60_000 });
+  expect(aborted).toBe(1);
+});

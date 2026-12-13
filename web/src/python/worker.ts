@@ -44,6 +44,21 @@ async function download(path: string, name: string): Promise<Uint8Array> {
   return new Uint8Array(await response.arrayBuffer());
 }
 
+const PACKAGES = ["numpy", "scipy"];
+
+/** loadPackage reports a failed download on the console and carries on, so check what
+ *  arrived. A CDN download sometimes fails once: try the missing ones again before giving up. */
+async function loadPackages(pyodide: PyodideAPI): Promise<void> {
+  const missing = () => PACKAGES.filter((name) => !(name in pyodide.loadedPackages));
+  await pyodide.loadPackage(PACKAGES);
+  if (missing().length > 0) await pyodide.loadPackage(missing());
+  if (missing().length > 0) {
+    throw new Error(
+      "Couldn't download NumPy and SciPy from cdn.jsdelivr.net. The network or a content blocker may be stopping it.",
+    );
+  }
+}
+
 async function startPython(): Promise<Python> {
   progress("Downloading Python…");
   let loadPyodide: typeof import("pyodide").loadPyodide;
@@ -57,7 +72,7 @@ async function startPython(): Promise<Python> {
   const pyodide = await loadPyodide();
 
   progress("Loading NumPy and SciPy…");
-  await pyodide.loadPackage(["numpy", "scipy"]);
+  await loadPackages(pyodide);
 
   progress("Installing the analysis code…");
   const wheel = await download("py/geo_analyzer.whl", "the analysis code");

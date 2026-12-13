@@ -54,6 +54,17 @@ test("without Python, the Quality step explains why its chart is missing", async
   await expect(page.getByRole("alert")).toContainText("Python couldn't load", { timeout: 30_000 });
 });
 
+test("if SciPy can't be downloaded, the Quality step says so in plain words", async ({
+  page,
+  context,
+}) => {
+  await context.route("**/scipy-*.whl", (route) => route.abort());
+  await page.goto("./#/GSE10072/quality");
+  await expect(page.getByRole("alert")).toContainText("Couldn't download NumPy and SciPy", {
+    timeout: 60_000,
+  });
+});
+
 test("if the Quality step's code can't be downloaded, the page says so and other steps still work", async ({
   page,
   context,
