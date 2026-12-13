@@ -1,6 +1,6 @@
 # Analysis decision log
 
-This file records every choice that could change the results: what was decided, what else was considered, why, and what it did to the data. Numbers come from `data/processed/GSE10072/summary.json` (`python -m geo_analyzer prepare GSE10072`).
+This file records every choice that could change the results: what was decided, what else was considered, why, and what it did to the data. Numbers come from `data/processed/GSE10072/summary.json` (`python -m geo_analyzer prepare GSE10072`) and from the output of `python -m geo_analyzer export GSE10072`.
 
 You should be able to explain each entry in an interview without notes.
 
@@ -92,3 +92,57 @@ You should be able to explain each entry in an interview without notes.
   - Type 7 is what most people get from R or Python, so anyone can check the numbers.
   - With thousands of genes per sample, 1.5 × IQR whiskers would show hundreds of ordinary genes as outlier dots. These boxes exist to compare whole samples, not single genes.
 - **Effect:** used by the Quality step's chart of every sample's values (`geo_analyzer.qc.sample_quartiles`).
+
+## D10. Compare two groups with Welch's t-test; pair by patient only on request
+
+- **Decision:**
+  - log2FC = mean(B) − mean(A) on log2 values, so a positive value means higher in B (tumor).
+  - Welch's t-test by default. The paired t-test uses complete pairs only: patients with one sample in each group.
+  - A gene is "not tested" when a group has fewer than 3 values, or there is no variance to test (both groups flat; for pairs, identical differences).
+- **Alternatives:** Student's t-test; Mann–Whitney U; limma's moderated t (Milestone 6).
+- **Why:**
+  - Welch doesn't assume equal variances, and tumors vary more than normal tissue.
+  - Pairing removes patient-to-patient differences, but only 33 of 74 patients gave both samples.
+- **Effect:** tumor vs normal, 12,502 genes tested: 559 changed (187 up, 372 down) unpaired; 535 changed (178 up, 357 down) paired.
+
+## D11. Control the false discovery rate with Benjamini–Hochberg
+
+- **Decision:** adjust p-values with Benjamini–Hochberg across all tested genes. A gene has changed at FDR < 0.05 and abs(log2FC) ≥ 1.
+- **Alternatives:** Bonferroni (too strict for 12,502 tests); Storey's q-value (one more tuning choice).
+- **Why:** it controls the share of false positives among the genes called changed, and it is the standard for expression studies.
+- **Effect:** 559 changed genes for tumor vs normal; 29 (21 up, 8 down) for current vs never smokers among tumors.
+
+## D12. Flag samples that correlate poorly with the rest; never remove them automatically
+
+- **Decision:** take each sample's median Pearson correlation with every other sample, over the genes with no missing value. Flag a sample more than 3 scaled MADs below the median of those values. Flags are advice.
+- **Alternatives:** distance on the sample map (PCA); clustering; removing flagged samples automatically, which hides a decision from the user.
+- **Why:** a sample unlike the rest (degraded RNA, a label swap) correlates less with everyone. The median and MAD are not pulled by the outliers themselves.
+- **Effect:** 3 samples flagged: GSM254642, GSM254697 and GSM254700. They stay in every analysis unless the user leaves them out.
+
+## D13. PCA on all genes, centered but not scaled; the data fixes each component's sign
+
+- **Decision:** PCA of the samples over every gene with no missing value, each gene centered on its mean, not scaled. Up to 10 components. In each component, the gene with the largest absolute loading is positive.
+- **Alternatives:** scaling each gene to unit variance; only the most variable genes.
+- **Why:** every gene is on the same log2 scale, so scaling would inflate the noise of flat genes. A fixed sign means the browser and the pipeline draw the same map.
+- **Effect:** Pyodide recomputes the stored sample map and matches it (347 ms).
+
+## D14. Test which sample traits line up with each component
+
+- **Decision:** test PCs 1–5 against each trait: Kruskal–Wallis for categories (tissue, smoking, sex, stage), Spearman correlation for numbers (age). Benjamini–Hochberg across all of these tests.
+- **Alternatives:** ANOVA and Pearson correlation, which assume normally distributed scores.
+- **Why:** neither test assumes normal scores. The table shows which traits drive the main differences between samples.
+- **Effect:** stored with the sample map (`pca.json`), so the same Pyodide check covers it.
+
+## D15. Find pathways by over-representation in the Hallmark gene sets
+
+- **Decision:** a one-sided hypergeometric test of the changed genes in each MSigDB Hallmark set (version 2026.2.Hs). The background is every tested gene; a set needs 10–500 of its genes in the background; Benjamini–Hochberg across sets. Up, down and all changed genes get separate tables.
+- **Alternatives:** GSEA (possible later); GO (thousands of overlapping sets); Reactome.
+- **Why:** it is simple to explain. A background of tested genes avoids inflated enrichment. 50 curated, low-redundancy sets give clear results.
+- **Effect:** tumor vs normal: 24 of 50 sets at FDR < 0.05 (paired: also 24); current vs never smokers among tumors: 3 of 50.
+
+## D16. Ship precomputed results that are the worker's exact output
+
+- **Decision:** the export runs the worker's own functions on the bundle as the browser reads it (float32 values) and stores their JSON at full precision. CI recomputes every stored result in Pyodide and compares, within one part in a million.
+- **Alternatives:** rounded numbers, for files about 40% smaller.
+- **Why:** precomputed and live results can't disagree. A gene near a cutoff falls on the same side in the table and in Pathways.
+- **Effect:** the demo's data is 6,886,527 bytes gzipped, within the 8,000,000-byte budget. Pyodide matches every stored result; the slowest call takes 416 ms.

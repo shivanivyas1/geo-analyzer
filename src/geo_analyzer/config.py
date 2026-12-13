@@ -1,7 +1,6 @@
 """Central defaults. Change values here, never by hard-coding them elsewhere in the code.
 
-Per-analysis settings (comparisons, thresholds) will come from YAML files in ``configs/``
-from Milestone 2 on; those override the defaults below.
+That includes the analysis thresholds and the comparisons precomputed for each demo dataset.
 """
 
 from pathlib import Path

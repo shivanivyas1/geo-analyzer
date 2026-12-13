@@ -121,8 +121,8 @@ geo_analyzer CLI                                       React app: start screen, 
   - `qc(excluded)`: per-sample statistics, correlation matrix, outlier flags
   - `pca(excluded)`: scores for PCs 1–10, variance explained, PC–trait table
   - `compare(trait, group_a, group_b, subset, paired, method, excluded)`: per-gene table
-  - `pathways(comparison, cutoffs, direction)`: gene-set table
-  - `gene(gene_id, comparison)`: values per group and statistics
+  - `pathways(comparison, fdr, log2fc)`: gene-set tables for the up, down and all changed genes, in one call
+  - `gene(gene_id, comparison)`: values per group and statistics (comes in M4)
   - `versions()`: package versions for the report
 
 ## 7. Statistics
@@ -137,7 +137,7 @@ All methods live in Python and are checked against reference implementations in 
 | Sample map | PCA on all genes, centered per gene, not scaled; PCs 1–10; association of PCs 1–5 with each trait (Kruskal–Wallis for categories, Spearman for numbers), BH-adjusted | *(proposed)* |
 | Compare | log2FC = mean(B) − mean(A) on log2 values (paired: the mean of within-patient differences). Welch's t-test (unpaired; the default) or a paired t-test on complete pairs only (33 in GSE10072). Paired is offered only when samples match one-to-one by patient across the two groups. Benjamini–Hochberg FDR across all tested genes. Genes with fewer than 3 values in a group, or zero variance in both groups, are reported as "not tested" | Default cutoffs: FDR < 0.05 and abs(log2FC) ≥ 1. Group A is the reference (normal), so a positive log2FC means higher in B (tumor) *(proposed)* |
 | Moderated t (M6) | limma-style empirical Bayes | Must match limma on GSE10072: r ≥ 0.999 for t and log2FC, and the same top 100 genes |
-| Pathways | Over-representation: a one-sided hypergeometric test of the changed genes (those passing the current cutoffs) against a background of all tested genes; sets of 10–500 genes; BH across sets | Gene sets: MSigDB Hallmark, matched by Entrez ID, if its license allows bundling; otherwise Reactome *(proposed)* |
+| Pathways | Over-representation: a one-sided hypergeometric test of the changed genes (those passing the current cutoffs) against a background of all tested genes; sets of 10–500 genes; BH across sets | Gene sets: MSigDB Hallmark 2026.2.Hs (CC BY 4.0), matched by Entrez ID, committed in `data/genesets/` |
 
 Reference checks in tests: SciPy (t-tests), statsmodels (BH), scikit-learn (PCA), limma (moderated t, M6).
 
@@ -223,7 +223,7 @@ Each milestone ends with all tests passing. From M2 on, the live site updates.
 |---|---|---|
 | M1 ✓ | GSE10072 data layer: download, parse, validate, map probes to genes; CLI; 85 tests; CI | Done 2026-12-12 |
 | M2 ✓ | Skeleton: the React app in the chosen layout with empty steps; a minimal demo bundle (metadata and expression matrix) exported by the pipeline; the Pyodide worker loading in the background with the status badge; one real Python call on the GSE10072 matrix, shown on screen; deployed to GitHub Pages | Done 2026-12-12 |
-| M3 | Python analysis: quality, PCA, compare (Welch, paired, BH), pathways (ORA), the bundle export command, and the worker functions | All tests pass, including the reference checks and a Pyodide run |
+| M3 ✓ | Python analysis: quality, PCA, compare (Welch, paired, BH), pathways (ORA), the bundle export command, and the worker functions | Done 2026-12-13 |
 | M4 | The six steps on the demo: every plot and table, gene search, explanations, report download. The visual style (colors, fonts, light or dark) is chosen with the owner from mockups before the screens are built | Playwright walks all six steps on the live site |
 | M5 | Recalculation in the browser: leave out samples; change the groups, subset, pairing or method; self-check | Recalculation ≤ 3 s; the self-check passes in CI |
 | M6 | Moderated t, validated against limma | The section 7 criteria are met |
@@ -236,7 +236,7 @@ Possible later: replication across cohorts, a smoking analysis, and GSEA.
 
 - **GitHub repository:** the owner creates a public repository before M2's first deployment. GitHub Pages needs it, and only the owner can create it.
 - **Visual style:** decided with the owner at the start of M4.
-- **Gene-set license:** confirm that MSigDB Hallmark can be bundled; otherwise use Reactome.
+- **Gene-set license:** resolved. MSigDB Hallmark 2026.2.Hs is under CC BY 4.0; the file is committed in `data/genesets/` and credited in the README.
 - **Code license:** the owner's choice. MIT is common for portfolio projects.
 - **Name:** "GEO Analyzer" is a working name.
 
