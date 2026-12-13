@@ -1,6 +1,7 @@
 import { useDeferredValue, useId, useMemo, useState } from "react";
 import { DOWN, SAME, UP } from "../colors";
 import { Alert } from "../components/Alert";
+import { DownloadButton } from "../components/DownloadButton";
 import { EChart, type ItemClick } from "../components/EChart";
 import { Figure } from "../components/Figure";
 import { InlineSelect, SENTENCE } from "../components/InlineSelect";
@@ -413,25 +414,13 @@ function ResultsTable({
           />
           Changed genes only
         </label>
-        <button
-          type="button"
+        <DownloadButton
+          label="Download all genes (CSV)"
           onClick={download}
-          className="inline-flex items-center gap-1.5 rounded-ctl border border-line-strong bg-white px-3 py-1.5 text-[14px] font-semibold text-ink hover:border-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink sm:ml-auto"
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true" className="size-4 text-ink-2">
-            <path
-              d="M8 2.5v7.5M4.75 7 8 10.25 11.25 7M3 13h10"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          Download all genes (CSV)
-        </button>
+          className="sm:ml-auto"
+        />
       </div>
-      <div className="mt-3 overflow-x-auto">
+      <div className="relative mt-3 overflow-x-auto">
         <table
           className="booktabs min-w-[40rem]"
           aria-labelledby={`${id}-title`}

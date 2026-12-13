@@ -225,7 +225,7 @@ function AssociationTable({ pca, traits }: { pca: PcaResult; traits: string[] })
           all {tests} tests. FDRs below 0.05 are in bold.
         </span>
       </p>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table
           data-testid="association-table"
           className="booktabs"

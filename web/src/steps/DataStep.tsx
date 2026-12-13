@@ -344,7 +344,7 @@ function SampleTable({ accession }: { accession: string }) {
           Showing {formatCount(filtered.length)} of {formatCount(rows.length)} samples
         </p>
       </div>
-      <div className="mt-3 overflow-x-auto">
+      <div className="relative mt-3 overflow-x-auto">
         <table data-testid="sample-table" className="booktabs min-w-[36rem]">
           <thead>
             <tr>

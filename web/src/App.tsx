@@ -22,6 +22,9 @@ const LAZY_STEPS: Partial<Record<StepId, LazyExoticComponent<StepComponent>>> = 
   compare: lazy(() =>
     import("./steps/CompareStep").then((module) => ({ default: module.CompareStep })),
   ),
+  pathways: lazy(() =>
+    import("./steps/PathwaysStep").then((module) => ({ default: module.PathwaysStep })),
+  ),
 };
 
 function pageTitle(route: Route): string {
