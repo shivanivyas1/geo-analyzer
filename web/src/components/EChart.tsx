@@ -1,6 +1,13 @@
 import { BarChart, BoxplotChart, HeatmapChart, ScatterChart } from "echarts/charts";
-import { GridComponent, TooltipComponent, VisualMapContinuousComponent } from "echarts/components";
+import {
+  DataZoomInsideComponent,
+  GridComponent,
+  MarkLineComponent,
+  TooltipComponent,
+  VisualMapContinuousComponent,
+} from "echarts/components";
 import { type EChartsCoreOption, type EChartsType, init, use } from "echarts/core";
+import { LabelLayout } from "echarts/features";
 import { CanvasRenderer } from "echarts/renderers";
 import { type HTMLAttributes, useEffect, useRef } from "react";
 
@@ -10,11 +17,17 @@ use([
   BoxplotChart,
   HeatmapChart,
   ScatterChart,
+  DataZoomInsideComponent,
   GridComponent,
+  MarkLineComponent,
   TooltipComponent,
   VisualMapContinuousComponent,
+  LabelLayout,
   CanvasRenderer,
 ]);
+
+/** Which data item was clicked: its series' id and its place in that series' data. */
+export type ItemClick = { seriesId?: string; dataIndex: number };
 
 type Props = {
   option: EChartsCoreOption;
@@ -22,21 +35,41 @@ type Props = {
   height: number | string;
   /** What the chart shows, for screen readers. */
   label: string;
+  /** Called when a data item (a dot, bar or cell) is clicked. */
+  onItemClick?: (item: ItemClick) => void;
 } & Omit<HTMLAttributes<HTMLDivElement>, "role" | "style">;
 
 /** An Apache ECharts chart that resizes with its container. */
-export function EChart({ option, height, label, ...rest }: Props) {
+export function EChart({ option, height, label, onItemClick, ...rest }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const chart = useRef<EChartsType | null>(null);
+  const click = useRef(onItemClick);
+
+  useEffect(() => {
+    click.current = onItemClick;
+  }, [onItemClick]);
 
   useEffect(() => {
     const element = container.current;
     if (!element) return;
     const instance = init(element);
     chart.current = instance;
+    instance.on("click", (params) => {
+      if (params.componentType !== "series" || typeof params.dataIndex !== "number") return;
+      click.current?.({ seriesId: params.seriesId, dataIndex: params.dataIndex });
+    });
     const observer = new ResizeObserver(() => instance.resize());
     observer.observe(element);
+    // ECharts' zoom takes every wheel event over the plot, even when it only zooms with ctrl
+    // held. A plain wheel goes to the page instead; ctrl + wheel (a trackpad pinch) still zooms.
+    const passWheel = (event: Event) => {
+      if (!(event as WheelEvent).ctrlKey) event.stopPropagation();
+    };
+    for (const name of ["wheel", "mousewheel"]) element.addEventListener(name, passWheel, true);
     return () => {
+      for (const name of ["wheel", "mousewheel"]) {
+        element.removeEventListener(name, passWheel, true);
+      }
       observer.disconnect();
       instance.dispose();
       chart.current = null;

@@ -1,6 +1,8 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { Alert } from "../components/Alert";
 import { TABLE_CAPTION } from "../components/Figure";
+import { Pager } from "../components/Pager";
+import { SearchBox } from "../components/SearchBox";
 import { SortHeader } from "../components/SortHeader";
 import { StepHeader } from "../components/StepHeader";
 import { type Manifest, type Preparation, useManifest } from "../data/bundle";
@@ -330,28 +332,14 @@ function SampleTable({ accession }: { accession: string }) {
         <i>never tumor</i>; select a column name to sort by it.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <label className="flex h-9 w-full max-w-72 items-center gap-2 rounded-ctl border border-line-strong bg-white px-3 text-ink-3 focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ink">
-          <svg viewBox="0 0 16 16" aria-hidden="true" className="size-4 shrink-0">
-            <circle cx="7" cy="7" r="4.75" fill="none" stroke="currentColor" strokeWidth="1.5" />
-            <path
-              d="M10.5 10.5L14 14"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
-          </svg>
-          <input
-            type="search"
-            aria-label="Filter samples"
-            placeholder="Filter samples"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setPage(1);
-            }}
-            className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink-3"
-          />
-        </label>
+        <SearchBox
+          label="Filter samples"
+          value={query}
+          onChange={(value) => {
+            setQuery(value);
+            setPage(1);
+          }}
+        />
         <p aria-live="polite" className="text-[13px] text-ink-2">
           Showing {formatCount(filtered.length)} of {formatCount(rows.length)} samples
         </p>
@@ -396,51 +384,12 @@ function SampleTable({ accession }: { accession: string }) {
         <Pager
           first={shown.first}
           last={shown.last}
+          total={filtered.length}
           page={shown.page}
           pages={shown.pages}
           onPage={setPage}
         />
       )}
     </section>
-  );
-}
-
-function Pager({
-  first,
-  last,
-  page,
-  pages,
-  onPage,
-}: {
-  first: number;
-  last: number;
-  page: number;
-  pages: number;
-  onPage: (page: number) => void;
-}) {
-  const button =
-    "rounded-ctl border border-line-strong bg-white px-2.5 py-1 font-semibold text-ink hover:border-ink disabled:cursor-default disabled:border-line disabled:text-ink-3 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink";
-  return (
-    <nav aria-label="Pages" className="mt-3 flex items-center justify-end gap-2 text-[13px]">
-      <span className="mr-1 text-ink-2">
-        Rows {formatCount(first)}–{formatCount(last)}, page {page} of {pages}
-      </span>
-      <button
-        type="button"
-        className={button}
-        disabled={page === 1}
-        onClick={() => onPage(page - 1)}
-      >
-        Previous
-      </button>
-      <button
-        type="button"
-        className={button}
-        disabled={page === pages}
-        onClick={() => onPage(page + 1)}
-      >
-        Next
-      </button>
-    </nav>
   );
 }

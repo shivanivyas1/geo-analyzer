@@ -1,0 +1,181 @@
+import { readFile } from "node:fs/promises";
+import { expect, type Page, test } from "@playwright/test";
+
+const COMPARE = "./#/GSE10072/compare";
+
+test("Compare opens with the stored tumor vs normal results", async ({ page }) => {
+  await page.goto(COMPARE);
+  const summary = page.getByTestId("change-summary");
+  for (const text of ["559", "12,502", "187", "372"]) await expect(summary).toContainText(text);
+  await expect(page.getByTestId("volcano")).toHaveAttribute("data-points", "12502");
+  const table = page.getByTestId("results-table");
+  await expect(table).toContainText("of 559");
+  await expect(table.locator("tbody tr").first()).toContainText("FAM107A");
+});
+
+test("moving the fold-change cutoff updates the counts, the table and the link", async ({
+  page,
+}) => {
+  await page.goto(COMPARE);
+  await page.getByTestId("fold-cutoff").selectOption({ label: "1.5-fold" });
+  await expect(page.getByTestId("change-summary")).toContainText("1,490");
+  await expect(page).toHaveURL(/fc=1\.5/);
+  await expect(page.getByTestId("results-table")).toContainText("of 1,490");
+});
+
+test("a cutoff change responds within 100 ms", async ({ page }, testInfo) => {
+  await page.goto(COMPARE);
+  await expect(page.getByTestId("change-summary")).toContainText("559");
+  await page.evaluate(() => {
+    const times = { changed: 0, summary: 0, redrawn: 0 };
+    Object.assign(window, { cutoffTimes: times });
+    document.addEventListener(
+      "change",
+      (event) => {
+        if ((event.target as HTMLElement).dataset.testid !== "fold-cutoff") return;
+        times.changed = performance.now();
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            times.redrawn = performance.now();
+          }),
+        );
+      },
+      true,
+    );
+    const summary = document.querySelector('[data-testid="change-summary"]');
+    if (!summary) throw new Error("no change summary");
+    new MutationObserver(() => {
+      if (times.summary === 0) times.summary = performance.now();
+    }).observe(summary, { childList: true, subtree: true, characterData: true });
+  });
+  await page.getByTestId("fold-cutoff").selectOption({ label: "1.5-fold" });
+  await expect(page.getByTestId("change-summary")).toContainText("1,490");
+  await page.waitForFunction(
+    () => (window as unknown as { cutoffTimes: { redrawn: number } }).cutoffTimes.redrawn > 0,
+  );
+  const times = await page.evaluate(
+    () =>
+      (window as unknown as { cutoffTimes: { changed: number; summary: number; redrawn: number } })
+        .cutoffTimes,
+  );
+  testInfo.annotations.push({
+    type: "redraw-ms",
+    description: String(Math.round(times.redrawn - times.changed)),
+  });
+  expect(times.summary - times.changed).toBeLessThanOrEqual(100);
+});
+
+test("switching to the paired comparison", async ({ page }) => {
+  await page.goto(COMPARE);
+  await page
+    .getByTestId("comparison-select")
+    .selectOption({ label: "tissue: tumor vs normal, paired by patient" });
+  await expect(page.getByTestId("change-summary")).toContainText("535");
+});
+
+test("the table searches and downloads", async ({ page }) => {
+  await page.goto(COMPARE);
+  const table = page.getByTestId("results-table");
+  await table.getByLabel("Search genes").fill("SPP1");
+  await expect(table.getByRole("row", { name: /SPP1/ })).toContainText("+4.36");
+  const downloading = page.waitForEvent("download");
+  await table.getByRole("button", { name: "Download all genes (CSV)" }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe("GSE10072_tumor-vs-normal_genes.csv");
+  const text = await readFile(await download.path(), "utf8");
+  expect(text.startsWith("gene_id,gene_symbol,")).toBe(true);
+  expect(text.trimEnd().split("\n")).toHaveLength(12503);
+});
+
+test("clicking a gene in the table selects it", async ({ page }) => {
+  await page.goto(COMPARE);
+  const table = page.getByTestId("results-table");
+  await table.getByLabel("Search genes").fill("SPP1");
+  await table.getByRole("button", { name: "SPP1", exact: true }).click();
+  await expect(page).toHaveURL(/gene=6696/);
+});
+
+/** The page position of a gray (not changed) dot, read from the volcano's canvases. */
+async function grayDot(page: Page): Promise<{ x: number; y: number }> {
+  const volcano = page.getByTestId("volcano");
+  await volcano.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  const box = await volcano.boundingBox();
+  const dot = await volcano.evaluate((element) => {
+    // ECharts draws the thousands of gray dots on a canvas layer of their own.
+    for (const canvas of element.querySelectorAll("canvas")) {
+      const context = canvas.getContext("2d");
+      if (!context) continue;
+      const { width, height } = canvas;
+      const pixels = context.getImageData(0, 0, width, height).data;
+      const scale = width / canvas.getBoundingClientRect().width;
+      // Search the middle bottom, where only unchanged genes sit, for #CDD2D8.
+      for (let y = Math.floor(height * 0.8); y > height * 0.5; y--) {
+        for (let x = Math.floor(width * 0.45); x < width * 0.55; x++) {
+          const i = (y * width + x) * 4;
+          const gray =
+            pixels[i + 3] === 255 &&
+            Math.abs(pixels[i] - 0xcd) < 3 &&
+            Math.abs(pixels[i + 1] - 0xd2) < 3 &&
+            Math.abs(pixels[i + 2] - 0xd8) < 3;
+          if (gray) return { x: x / scale, y: y / scale };
+        }
+      }
+    }
+    return null;
+  });
+  if (!box || !dot) throw new Error("no gray dot found");
+  return { x: box.x + dot.x, y: box.y + dot.y };
+}
+
+test("hovering a gray dot shows that gene", async ({ page }) => {
+  await page.goto(COMPARE);
+  await expect(page.getByTestId("volcano")).toHaveAttribute("data-points", "12502");
+  const dot = await grayDot(page);
+  await page.mouse.move(dot.x, dot.y);
+  await expect(page.getByTestId("volcano")).toContainText("not changed");
+});
+
+test("a plain mouse wheel over the volcano scrolls the page", async ({ page }) => {
+  await page.goto(COMPARE);
+  const volcano = page.getByTestId("volcano");
+  await expect(volcano).toHaveAttribute("data-points", "12502");
+  const box = await volcano.boundingBox();
+  if (!box) throw new Error("no volcano");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const before = await page.evaluate(() => window.scrollY);
+  await page.mouse.wheel(0, 300);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before + 100);
+});
+
+test("on a phone the step fits the screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(COMPARE);
+  await expect(page.getByTestId("change-summary")).toContainText("559");
+  await expect(page.getByTestId("top-genes-heatmap")).toBeVisible();
+  const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  expect(fits).toBe(true);
+});
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test("a swipe over the volcano scrolls the page", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "touch swipes go through Chromium's DevTools protocol");
+    await page.goto(COMPARE);
+    const volcano = page.getByTestId("volcano");
+    await expect(volcano).toHaveAttribute("data-points", "12502");
+    await volcano.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    const box = await volcano.boundingBox();
+    if (!box) throw new Error("no volcano");
+    const before = await page.evaluate(() => window.scrollY);
+    const devtools = await page.context().newCDPSession(page);
+    await devtools.send("Input.synthesizeScrollGesture", {
+      x: box.x + box.width / 2,
+      y: box.y + box.height / 2,
+      yDistance: -240,
+      gestureSourceType: "touch",
+      speed: 1200,
+    });
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(before + 100);
+  });
+});

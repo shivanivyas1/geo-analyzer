@@ -6,12 +6,12 @@ import { formatFixed, formatPercent } from "../format";
 import {
   AXIS_LABEL,
   AXIS_LINE,
-  AXIS_NAME,
   BASE_OPTION,
   FONT_FAMILY,
   SPLIT_LINE,
   TOOLTIP,
   tooltipHtml,
+  valueAxis,
 } from "./chartStyle";
 
 /** How many components the association table shows, as Python tests them. */
@@ -19,19 +19,6 @@ export const ASSOCIATION_PCS = 5;
 
 const axisName = (pca: PcaResult, pc: number) =>
   `PC${pc} (${formatPercent(pca.variance_explained[pc - 1] ?? null)} of variance)`;
-
-const valueAxis = (name: string, nameGap: number) => ({
-  type: "value",
-  name,
-  nameLocation: "middle",
-  nameGap,
-  nameTextStyle: AXIS_NAME,
-  scale: true,
-  axisLabel: AXIS_LABEL,
-  axisLine: { show: true, onZero: false, ...AXIS_LINE },
-  axisTick: { show: false },
-  splitLine: SPLIT_LINE,
-});
 
 /** The sample map: one dot per sample at its scores on two components, colored by a trait.
  *  Levels draw one series each, named by the level; numbers draw one series colored along a

@@ -16,6 +16,20 @@ export const AXIS_NAME = { color: INK_2, fontFamily: FONT_FAMILY, fontSize: 12.5
 export const AXIS_LINE = { lineStyle: { color: INK_3 } };
 export const SPLIT_LINE = { lineStyle: { color: GRID } };
 
+/** A numeric axis along the plot's edge (never through zero), named along its middle. */
+export const valueAxis = (name: string, nameGap: number) => ({
+  type: "value",
+  name,
+  nameLocation: "middle",
+  nameGap,
+  nameTextStyle: AXIS_NAME,
+  scale: true,
+  axisLabel: AXIS_LABEL,
+  axisLine: { show: true, onZero: false, ...AXIS_LINE },
+  axisTick: { show: false },
+  splitLine: SPLIT_LINE,
+});
+
 export const TOOLTIP = {
   backgroundColor: "#FFFFFF",
   borderColor: LINE_STRONG,

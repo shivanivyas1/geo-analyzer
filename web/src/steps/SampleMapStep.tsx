@@ -3,7 +3,7 @@ import { type TraitScale, traitScale } from "../colors";
 import { Alert } from "../components/Alert";
 import { EChart } from "../components/EChart";
 import { Figure } from "../components/Figure";
-import { InlineSelect } from "../components/InlineSelect";
+import { InlineSelect, SENTENCE } from "../components/InlineSelect";
 import { StepHeader } from "../components/StepHeader";
 import { type Manifest, useManifest } from "../data/bundle";
 import { useJson } from "../data/results";
@@ -22,7 +22,6 @@ import { stepById } from "./steps";
 
 const TEST_NAMES: Record<string, string> = { kruskal: "Kruskal–Wallis", spearman: "Spearman" };
 const PC_LABELS = Array.from({ length: ASSOCIATION_PCS }, (_, i) => `PC${i + 1}`);
-const SENTENCE = "max-w-[76ch] font-serif text-[16.5px] leading-[2] text-ink";
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const formatNumber = (x: number) => (Number.isInteger(x) ? formatCount(x) : formatFixed(x, 1));
 

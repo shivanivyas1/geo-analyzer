@@ -1,3 +1,6 @@
+/** A sentence that holds inline choices, such as "Plot [PC1] against [PC2]". */
+export const SENTENCE = "max-w-[76ch] font-serif text-[16.5px] leading-[2] text-ink";
+
 /** A choice inside a sentence: bold, underlined in ink, with a small chevron.
  *  A native select, so keyboards, screen readers and phones handle it as usual. */
 export function InlineSelect<T extends string>({

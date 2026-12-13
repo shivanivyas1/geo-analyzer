@@ -19,6 +19,9 @@ const LAZY_STEPS: Partial<Record<StepId, LazyExoticComponent<StepComponent>>> = 
   "sample-map": lazy(() =>
     import("./steps/SampleMapStep").then((module) => ({ default: module.SampleMapStep })),
   ),
+  compare: lazy(() =>
+    import("./steps/CompareStep").then((module) => ({ default: module.CompareStep })),
+  ),
 };
 
 function pageTitle(route: Route): string {
