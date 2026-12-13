@@ -46,6 +46,7 @@ python -m geo_analyzer export GSE10072 --out web/public/data/GSE10072   # the we
 source .venv/bin/activate && scripts/build_web_assets.sh   # data bundle + Python wheel → web/public/
 cd web && npm install && npm run dev                       # open the link it prints
 npm test                                                   # unit tests
+npm run check:pyodide                                      # Pyodide recomputes the demo's results; they must match the pipeline's
 npm run e2e                                                # browser tests (once: npx playwright install)
 ```
 
