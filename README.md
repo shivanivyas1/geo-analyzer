@@ -6,7 +6,7 @@ GEO Analyzer is a tested, reproducible Python pipeline for finding and validatin
 
 **Case study:** lung adenocarcinoma vs non-tumor lung tissue, and the effect of smoking ([GSE10072](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE10072)).
 
-> **Status: Milestone 3 (Python analysis) done. Next: Milestone 4, the six steps on the demo; the visual style is chosen first.**
+> **Status: Milestone 4 (the six steps on the demo) done. Next: Milestone 5, recalculation in the browser (leave out samples, change the groups).**
 > - The plan is in [PRD.md](PRD.md).
 > - Every analysis choice is explained in [docs/analysis_decisions.md](docs/analysis_decisions.md).
 
@@ -42,6 +42,17 @@ python -m geo_analyzer export GSE10072 --out web/public/data/GSE10072   # the we
 
 `web/` is a React app. It draws the screens; every calculation runs in Python (this package) inside the browser, through Pyodide. The site is static, so GitHub Pages can host it.
 
+The demo has six steps. The link keeps every setting, so any view can be shared.
+
+1. **Data:** the samples and their traits.
+2. **Quality:** each sample's spread of values; samples that correlate poorly with the others are flagged.
+3. **Sample map:** the samples on their principal components, colored by a trait.
+4. **Compare:** each gene's change between two groups, as a volcano plot and a table, at the cutoffs you choose.
+5. **Pathways:** Hallmark gene sets over-represented among the changed genes; other cutoffs are recalculated in the browser.
+6. **Report:** the findings, methods and citations, to print or save as PDF, with each table as CSV.
+
+The search box in the top bar opens any gene, with its values in each group.
+
 ```bash
 source .venv/bin/activate && scripts/build_web_assets.sh   # data bundle + Python wheel → web/public/
 cd web && npm install && npm run dev                       # open the link it prints
@@ -72,6 +83,6 @@ GSE10072 is from Landi MT et al. (2008), *Gene expression signature of cigarette
 
 Pathway analysis uses the MSigDB Hallmark gene sets, version 2026.2.Hs (Liberzon et al. 2015, Cell Systems, PMID 26771021), under the [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) license. The file is in `data/genesets/`; the web app gets it converted to JSON. Copyright (c) 2004-2026 Broad Institute, Inc., Massachusetts Institute of Technology, and Regents of the University of California.
 
-The web app uses the fonts Source Serif 4 and Source Sans 3 by Adobe, under the SIL Open Font License 1.1. The files and the license are in `web/src/assets/fonts/`; the site serves them itself.
+The web app uses the fonts Source Serif 4 and Source Sans 3 by Adobe, under the SIL Open Font License 1.1. The files (Latin subsets from Fontsource) and the license are in `web/src/assets/fonts/`; the site serves them itself.
 
 This is an educational research project, not a clinical or diagnostic tool.
