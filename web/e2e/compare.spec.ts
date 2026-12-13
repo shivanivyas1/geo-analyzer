@@ -168,6 +168,16 @@ test.describe("on a touch screen", () => {
     await volcano.evaluate((element) => element.scrollIntoView({ block: "center" }));
     const box = await volcano.boundingBox();
     if (!box) throw new Error("no volcano");
+    // Notes each touch event that reaches the page, and whether the chart cancelled it.
+    await page.evaluate(() => {
+      const touches: string[] = [];
+      Object.assign(window, { touches });
+      for (const type of ["touchstart", "touchmove", "touchend"]) {
+        window.addEventListener(type, (event) =>
+          touches.push(`${type}${event.defaultPrevented ? " (cancelled)" : ""}`),
+        );
+      }
+    });
     const before = await page.evaluate(() => window.scrollY);
     const devtools = await page.context().newCDPSession(page);
     await devtools.send("Input.synthesizeScrollGesture", {
@@ -177,6 +187,12 @@ test.describe("on a touch screen", () => {
       gestureSourceType: "touch",
       speed: 1200,
     });
-    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(before + 100);
+    const touches = await page.evaluate(() => (window as unknown as { touches: string[] }).touches);
+    expect(touches.filter((touch) => touch.endsWith("(cancelled)"))).toEqual([]);
+    await expect
+      .poll(() => page.evaluate(() => window.scrollY), {
+        message: `the page scrolls; touches that reached it: ${touches.join(", ") || "none"}`,
+      })
+      .toBeGreaterThan(before + 100);
   });
 });
