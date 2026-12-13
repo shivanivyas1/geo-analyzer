@@ -235,7 +235,7 @@ Possible later: replication across cohorts, a smoking analysis, and GSEA.
 ## 14. Open items
 
 - **GitHub repository:** the owner creates a public repository before M2's first deployment. GitHub Pages needs it, and only the owner can create it.
-- **Visual style:** decided with the owner at the start of M4.
+- **Visual style:** resolved 2026-12-13. The owner chose "Figure", light only, from three mockups; see `docs/superpowers/specs/2026-12-13-m4-six-steps-design.md`.
 - **Gene-set license:** resolved. MSigDB Hallmark 2026.2.Hs is under CC BY 4.0; the file is committed in `data/genesets/` and credited in the README.
 - **Code license:** the owner's choice. MIT is common for portfolio projects.
 - **Name:** "GEO Analyzer" is a working name.
