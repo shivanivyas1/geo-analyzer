@@ -23,3 +23,27 @@ test("a missing data bundle gives a clear message", async ({ page, context }) =>
   await page.goto("./#/GSE10072/data");
   await expect(page.getByRole("alert")).toContainText("No data bundle for GSE10072 (HTTP 404).");
 });
+
+test("the sample table filters and sorts", async ({ page }) => {
+  await page.goto("./#/GSE10072/data");
+  await page.getByLabel("Filter samples").fill("never tumor");
+  await expect(page.getByText("Showing 16 of 107 samples")).toBeVisible();
+  const table = page.getByTestId("sample-table");
+  const age = table.getByRole("columnheader", { name: "Age", exact: true });
+  await age.getByRole("button").click();
+  await expect(age).toHaveAttribute("aria-sort", "ascending");
+  const firstRow = table.locator("tbody tr").first();
+  await expect(firstRow).toContainText("GSM254674");
+  await expect(firstRow).toContainText("61");
+  await age.getByRole("button").click();
+  await expect(age).toHaveAttribute("aria-sort", "descending");
+});
+
+test("the Data step shows how probes became genes", async ({ page }) => {
+  await page.goto("./#/GSE10072/data");
+  const probes = page.getByTestId("probe-table");
+  for (const count of ["22,283", "19,923", "7,421", "12,502"]) {
+    await expect(probes).toContainText(count);
+  }
+  await expect(page.getByTestId("validation")).toContainText("No warnings");
+});

@@ -82,6 +82,7 @@
   }
   .booktabs thead th {
     padding-top: 8px;
+    vertical-align: bottom;
     border-bottom: 1px solid var(--color-ink);
     font-size: 13px;
     font-weight: 600;
