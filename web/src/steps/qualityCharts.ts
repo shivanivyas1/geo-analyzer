@@ -1,5 +1,6 @@
 import type { EChartsCoreOption } from "echarts/core";
 import { INK, INK_2, INK_3, SEQUENTIAL_RAMP, SIDE } from "../colors";
+import { traitValues } from "../data/samples";
 import type { QcResult, Samples } from "../data/types";
 import { formatFixed } from "../format";
 import { type Cell, sortRows } from "../table";
@@ -58,16 +59,6 @@ export function boxplotOption(qc: QcResult): EChartsCoreOption {
       },
     ],
   };
-}
-
-/** Each sample's value of a trait, in the order of sampleIds (null when unknown). */
-export function traitValues(sampleIds: string[], samples: Samples, trait: string): Cell[] {
-  const column = samples[trait];
-  const row = new Map(samples.sample_id.map((id, index) => [id, index]));
-  return sampleIds.map((id) => {
-    const index = row.get(id);
-    return column && index !== undefined ? (column[index] ?? null) : null;
-  });
 }
 
 /** Sample positions grouped by the trait's levels in sorted order, each group in dataset

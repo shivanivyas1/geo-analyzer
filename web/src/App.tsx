@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { type ComponentType, type LazyExoticComponent, lazy, Suspense, useEffect } from "react";
 import { AppShell } from "./components/AppShell";
 import { NotFound } from "./components/NotFound";
 import { StartPage } from "./components/StartPage";
@@ -9,10 +9,17 @@ import { DataStep } from "./steps/DataStep";
 import { StepPlaceholder } from "./steps/StepPlaceholder";
 import { type StepId, stepById } from "./steps/steps";
 
-// ECharts downloads only when the Quality step opens.
-const QualityStep = lazy(() =>
-  import("./steps/QualityStep").then((module) => ({ default: module.QualityStep })),
-);
+type StepComponent = ComponentType<{ accession: string }>;
+
+// The steps with charts download when they first open, so ECharts never slows the first screen.
+const LAZY_STEPS: Partial<Record<StepId, LazyExoticComponent<StepComponent>>> = {
+  quality: lazy(() =>
+    import("./steps/QualityStep").then((module) => ({ default: module.QualityStep })),
+  ),
+  "sample-map": lazy(() =>
+    import("./steps/SampleMapStep").then((module) => ({ default: module.SampleMapStep })),
+  ),
+};
 
 function pageTitle(route: Route): string {
   if (route.kind !== "step") return "GEO Analyzer";
@@ -46,19 +53,18 @@ export function App() {
 
 function StepPage({ accession, step }: { accession: string; step: StepId }) {
   if (step === "data") return <DataStep accession={accession} />;
-  if (step === "quality") {
-    return (
-      <Suspense
-        fallback={
-          <>
-            <StepHeader step={stepById("quality")} />
-            <p className="text-ink-2">Loading this step…</p>
-          </>
-        }
-      >
-        <QualityStep accession={accession} />
-      </Suspense>
-    );
-  }
-  return <StepPlaceholder step={stepById(step)} />;
+  const LazyStep = LAZY_STEPS[step];
+  if (!LazyStep) return <StepPlaceholder step={stepById(step)} />;
+  return (
+    <Suspense
+      fallback={
+        <>
+          <StepHeader step={stepById(step)} />
+          <p className="text-ink-2">Loading this step…</p>
+        </>
+      }
+    >
+      <LazyStep accession={accession} />
+    </Suspense>
+  );
 }

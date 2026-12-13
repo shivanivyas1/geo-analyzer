@@ -5,10 +5,11 @@ import { Figure, TABLE_CAPTION } from "../components/Figure";
 import { StepHeader } from "../components/StepHeader";
 import { useManifest } from "../data/bundle";
 import { useJson } from "../data/results";
+import { traitValues } from "../data/samples";
 import type { QcResult, Samples } from "../data/types";
 import { formatCount, formatFixed } from "../format";
 import { sortRows } from "../table";
-import { boxplotOption, correlationOption, orderByTrait, traitValues } from "./qualityCharts";
+import { boxplotOption, correlationOption, orderByTrait } from "./qualityCharts";
 import { stepById } from "./steps";
 
 /** Step 2: can we trust these samples? Everything here is precomputed (qc.json), so it shows

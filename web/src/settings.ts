@@ -10,7 +10,7 @@ export interface Settings {
   fold: number;
   pcX: number;
   pcY: number;
-  /** The trait the sample map colors by; null means the comparison's trait. */
+  /** The trait the sample map colors by; null means the dataset's first trait. */
   color: string | null;
   direction: Direction;
   /** An Entrez Gene ID whose panel is open. */

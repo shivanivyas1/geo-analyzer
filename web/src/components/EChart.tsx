@@ -1,4 +1,4 @@
-import { BoxplotChart, HeatmapChart } from "echarts/charts";
+import { BarChart, BoxplotChart, HeatmapChart, ScatterChart } from "echarts/charts";
 import { GridComponent, TooltipComponent, VisualMapContinuousComponent } from "echarts/components";
 import { type EChartsCoreOption, type EChartsType, init, use } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
@@ -6,8 +6,10 @@ import { type HTMLAttributes, useEffect, useRef } from "react";
 
 // Only what the charts use, so the download stays small.
 use([
+  BarChart,
   BoxplotChart,
   HeatmapChart,
+  ScatterChart,
   GridComponent,
   TooltipComponent,
   VisualMapContinuousComponent,

@@ -1,3 +1,5 @@
+import type { Cell } from "./table";
+
 // The colors the charts draw with. The interface colors are the same values as the CSS tokens
 // in index.css (colors.test.ts checks this). Every data palette below was checked with the
 // dataviz palette validator on white; none of them reuses UP or DOWN.
@@ -51,3 +53,52 @@ export const DIVERGING_RAMP: readonly string[] = [
   "#C98250",
   "#925019",
 ];
+
+/** The usual order of each known trait's levels; the colors follow it. */
+export const LEVEL_ORDER: Record<string, string[]> = {
+  tissue: ["normal", "tumor"],
+  smoking: ["never", "former", "current"],
+  sex: ["female", "male"],
+  stage: ["IA", "IB", "IIA", "IIB", "IIIA", "IIIB", "IV"],
+};
+
+/** Traits whose levels have an order, colored light to dark. */
+export const ORDINAL_TRAITS: ReadonlySet<string> = new Set(["stage"]);
+
+export type TraitScale =
+  | { kind: "levels"; levels: { value: string; color: string }[] }
+  | { kind: "range"; min: number; max: number; colors: readonly string[] };
+
+const levelCollator = new Intl.Collator("en", { numeric: true });
+
+/** How to color samples by a trait. Numbers get a light-to-dark range. Levels keep the same
+ *  color whichever of them are present: known levels in their usual order, then others,
+ *  sorted. The fourth level on, and missing values ("unknown"), are gray. */
+export function traitScale(trait: string, values: readonly Cell[]): TraitScale {
+  const present = values.filter((value) => value !== null);
+  if (present.length > 0 && present.every((value) => typeof value === "number")) {
+    const numbers = present as number[];
+    return {
+      kind: "range",
+      min: Math.min(...numbers),
+      max: Math.max(...numbers),
+      colors: AGE_RAMP,
+    };
+  }
+  const found = new Set(present.map(String));
+  const known = LEVEL_ORDER[trait] ?? [];
+  const all = [
+    ...known,
+    ...[...found].filter((value) => !known.includes(value)).sort(levelCollator.compare),
+  ];
+  const colorOf = (index: number): string => {
+    if (!ORDINAL_TRAITS.has(trait)) return TRAIT_COLORS[index] ?? OTHER_COLOR;
+    const step = (ORDINAL_RAMP.length - 1) / Math.max(all.length - 1, 1);
+    return ORDINAL_RAMP[Math.round(index * step)];
+  };
+  const levels = all
+    .map((value, index) => ({ value, color: colorOf(index) }))
+    .filter(({ value }) => found.has(value));
+  if (present.length < values.length) levels.push({ value: "unknown", color: OTHER_COLOR });
+  return { kind: "levels", levels };
+}
