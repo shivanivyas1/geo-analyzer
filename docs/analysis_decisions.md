@@ -116,7 +116,7 @@ You should be able to explain each entry in an interview without notes.
 
 - **Decision:** take each sample's median Pearson correlation with every other sample, over the genes with no missing value. Flag a sample more than 3 scaled MADs below the median of those values. Flags are advice.
 - **Alternatives:** distance on the sample map (PCA); clustering; removing flagged samples automatically, which hides a decision from the user.
-- **Why:** a sample unlike the rest (degraded RNA, a label swap) correlates less with everyone. The median and MAD are not pulled by the outliers themselves.
+- **Why:** a sample unlike the rest (degraded RNA, a failed hybridization, tissue from the wrong site) correlates less with everyone. A swapped tumor/normal label doesn't show here, because labels never enter the correlation; it shows on the sample map instead. The median and MAD are not pulled by the outliers themselves.
 - **Effect:** 3 samples flagged: GSM254642, GSM254697 and GSM254700. They stay in every analysis unless the user leaves them out.
 
 ## D13. PCA on all genes, centered but not scaled; the data fixes each component's sign
