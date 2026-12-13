@@ -160,8 +160,49 @@ test("on a phone the step fits the screen", async ({ page }) => {
 test.describe("on a touch screen", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
+  test("the volcano leaves a finger's drag to the page", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "only Chromium lets a page build touch events");
+    await page.goto(COMPARE);
+    const volcano = page.getByTestId("volcano");
+    await expect(volcano).toHaveAttribute("data-points", "12502");
+    // A finger pressed on the plot and dragged up, sent to the chart as touch events. A chart
+    // that cancels one keeps the page from scrolling under the finger.
+    const cancelled = await volcano.evaluate((element) => {
+      const canvas = element.querySelector("canvas");
+      if (!canvas) throw new Error("no canvas");
+      const box = canvas.getBoundingClientRect();
+      const send = (type: string, y: number) => {
+        const touch = new Touch({
+          identifier: 1,
+          target: canvas,
+          clientX: box.left + box.width / 2,
+          clientY: y,
+        });
+        const down = type === "touchend" ? [] : [touch];
+        const event = new TouchEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          touches: down,
+          targetTouches: down,
+          changedTouches: [touch],
+        });
+        return `${type}${canvas.dispatchEvent(event) ? "" : " (cancelled)"}`;
+      };
+      const middle = box.top + box.height / 2;
+      const sent = [send("touchstart", middle)];
+      for (const step of [1, 2, 3, 4]) sent.push(send("touchmove", middle - 40 * step));
+      sent.push(send("touchend", middle - 160));
+      return sent;
+    });
+    expect(cancelled.filter((touch) => touch.endsWith("(cancelled)"))).toEqual([]);
+  });
+
   test("a swipe over the volcano scrolls the page", async ({ page, browserName }) => {
     test.skip(browserName !== "chromium", "touch swipes go through Chromium's DevTools protocol");
+    test.skip(
+      process.platform === "linux",
+      "on Linux, Chromium's synthetic swipe sends no touchmove, so no page could scroll",
+    );
     await page.goto(COMPARE);
     const volcano = page.getByTestId("volcano");
     await expect(volcano).toHaveAttribute("data-points", "12502");
