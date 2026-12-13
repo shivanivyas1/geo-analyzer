@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { lazy, type ReactNode, Suspense, useEffect, useState } from "react";
 import { useManifest } from "../data/bundle";
 import { pickComparison, prefetchJson } from "../data/results";
 import { type Route, toHash } from "../route";
@@ -7,6 +7,11 @@ import { StepErrorBoundary } from "./StepErrorBoundary";
 import { TopBar } from "./TopBar";
 
 type StepRoute = Extract<Route, { kind: "step" }>;
+
+// The panel draws a chart, so it downloads with ECharts when a gene is first opened.
+const GenePanel = lazy(() =>
+  import("./GenePanel").then((module) => ({ default: module.GenePanel })),
+);
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-ink";
 
@@ -107,6 +112,16 @@ export function AppShell({ route, children }: { route: StepRoute; children: Reac
           {/* Keyed by step, so moving to another step clears an error. */}
           <StepErrorBoundary key={route.step} step={current}>
             {children}
+            {/* Inside the boundary, so a panel that can't load after a deploy offers a reload. */}
+            {route.settings.gene && (
+              <Suspense fallback={null}>
+                <GenePanel
+                  key={route.settings.gene}
+                  accession={route.accession}
+                  geneId={route.settings.gene}
+                />
+              </Suspense>
+            )}
           </StepErrorBoundary>
         </main>
       </div>

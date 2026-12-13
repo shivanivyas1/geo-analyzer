@@ -76,7 +76,7 @@ test("switching to the paired comparison", async ({ page }) => {
 test("the table searches and downloads", async ({ page }) => {
   await page.goto(COMPARE);
   const table = page.getByTestId("results-table");
-  await table.getByLabel("Search genes").fill("SPP1");
+  await table.getByLabel("Filter genes").fill("SPP1");
   await expect(table.getByRole("row", { name: /SPP1/ })).toContainText("+4.36");
   const downloading = page.waitForEvent("download");
   await table.getByRole("button", { name: "Download all genes (CSV)" }).click();
@@ -90,9 +90,10 @@ test("the table searches and downloads", async ({ page }) => {
 test("clicking a gene in the table selects it", async ({ page }) => {
   await page.goto(COMPARE);
   const table = page.getByTestId("results-table");
-  await table.getByLabel("Search genes").fill("SPP1");
+  await table.getByLabel("Filter genes").fill("SPP1");
   await table.getByRole("button", { name: "SPP1", exact: true }).click();
   await expect(page).toHaveURL(/gene=6696/);
+  await expect(page.getByRole("dialog", { name: "SPP1" })).toBeVisible();
 });
 
 /** The page position of a gray (not changed) dot, read from the volcano's canvases. */

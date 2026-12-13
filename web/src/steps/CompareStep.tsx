@@ -394,7 +394,7 @@ function ResultsTable({
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
         <SearchBox
-          label="Search genes"
+          label="Filter genes"
           value={query}
           onChange={(text) => {
             setQuery(text);

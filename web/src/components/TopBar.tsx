@@ -1,14 +1,16 @@
 import { useManifest } from "../data/bundle";
 import { toHash } from "../route";
+import { GeneSearch } from "./GeneSearch";
 import { PythonStatus } from "./PythonStatus";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
-/** The bar across the top of every page. On a dataset's pages it also names the dataset. */
+/** The bar across the top of every page. On a dataset's pages it also names the dataset and
+ *  holds the gene search. */
 export function TopBar({ accession }: { accession?: string }) {
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-white">
-      <div className="flex h-15 items-center gap-5 px-4 sm:pr-[22px] sm:pl-5">
+      <div className="flex h-15 items-center gap-3 px-4 sm:gap-5 sm:pr-[22px] sm:pl-5">
         <a
           href="#/"
           className={`flex shrink-0 items-center gap-2.5 rounded-ctl font-serif text-[17px] font-semibold whitespace-nowrap text-ink md:w-[196px] ${FOCUS}`}
@@ -18,6 +20,7 @@ export function TopBar({ accession }: { accession?: string }) {
           <span className="max-sm:sr-only">GEO Analyzer</span>
         </a>
         {accession && <DatasetLink accession={accession} />}
+        {accession && <GeneSearch accession={accession} />}
         <div className="ml-auto shrink-0">
           <PythonStatus />
         </div>
@@ -32,10 +35,16 @@ function DatasetLink({ accession }: { accession: string }) {
     <a
       href={toHash({ kind: "step", accession, step: "data" })}
       title={manifest?.title}
-      className={`flex min-w-0 items-baseline gap-2.5 overflow-hidden rounded-ctl whitespace-nowrap ${FOCUS}`}
+      className={`flex flex-1 items-baseline gap-2.5 rounded-ctl whitespace-nowrap max-sm:flex-none ${FOCUS}`}
     >
-      <strong className="font-[650] text-ink">{accession}</strong>
-      {manifest && <span className="truncate text-ink-2 max-sm:hidden">{manifest.title}</span>}
+      <strong className="shrink-0 font-[650] text-ink">{accession}</strong>
+      {/* The name takes whatever room the search leaves and is cut short to fit; its length
+          never pushes the bar wider (inline-size containment), so the accession always shows. */}
+      {manifest && (
+        <span className="min-w-0 flex-1 truncate text-ink-2 [contain:inline-size] max-sm:hidden">
+          {manifest.title}
+        </span>
+      )}
     </a>
   );
 }
