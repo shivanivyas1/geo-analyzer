@@ -159,3 +159,42 @@ def test_a_group_with_too_few_values_is_named(toy_bundle):
     ]:
         not_tested = call(bundle, "compare", **TUMOR_VS_NORMAL, paired=paired)["not_tested"]
         assert not_tested["reason"][not_tested["gene_index"].index(0)] == reason
+
+
+# --- One gene's values per group, for the gene panel (decision D18) ---
+
+QUARTILE_KEYS = ("min", "q1", "median", "q3", "max")
+
+
+def test_gene_gives_each_groups_values_and_quartiles(toy_bundle):
+    result = call(toy_bundle, "gene", gene_id="1", comparison=TUMOR_VS_NORMAL)
+    normal, tumor = result["groups"]
+    assert (result["gene_id"], result["paired"]) == ("1", False)
+    assert normal["name"] == "normal"
+    assert normal["sample_id"] == [f"s{i}" for i in range(2, 13, 2)]
+    assert normal["values"] == toy_bundle.matrix[0, 1::2].tolist()
+    expected = np.percentile(normal["values"], [0, 25, 50, 75, 100])
+    assert [normal[key] for key in QUARTILE_KEYS] == pytest.approx(expected.tolist())
+    assert tumor["name"] == "tumor"
+    assert tumor["values"] == toy_bundle.matrix[0, 0::2].tolist()
+
+
+def test_gene_follows_the_pairs(toy_bundle):
+    paired = {**TUMOR_VS_NORMAL, "paired": True}
+    result = call(toy_bundle, "gene", gene_id="1", comparison=paired)
+    stats = call(toy_bundle, "compare", **paired)
+    assert result["paired"] is True
+    assert result["groups"][0]["sample_id"] == stats["samples_a"]
+    assert result["groups"][1]["sample_id"] == stats["samples_b"]
+
+
+def test_gene_leaves_missing_values_out_of_the_quartiles(toy_bundle):
+    bundle = changed_toy(toy_bundle, lambda m: m.__setitem__((0, 1), np.nan))
+    normal = call(bundle, "gene", gene_id="1", comparison=TUMOR_VS_NORMAL)["groups"][0]
+    assert normal["values"][0] is None
+    assert normal["median"] == pytest.approx(np.nanmedian(bundle.matrix[0, 1::2]))
+
+
+def test_an_unknown_gene_is_refused(toy_bundle):
+    with pytest.raises(ValueError, match="No gene with Entrez ID 999 in this dataset."):
+        run(toy_bundle, "gene", {"gene_id": "999", "comparison": TUMOR_VS_NORMAL})

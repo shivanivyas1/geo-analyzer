@@ -57,3 +57,14 @@ def test_the_browser_module_loads_without_pandas():
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     )
     assert result.stdout.strip() == "False"
+
+
+def test_the_worker_returns_one_genes_values(mini_bundle_dir):
+    browser.load_bundle(str(mini_bundle_dir))
+    comparison = {"trait": "tissue", "group_a": "normal", "group_b": "tumor"}
+    result = json.loads(
+        browser.call("gene", json.dumps({"gene_id": "5982", "comparison": comparison}))
+    )
+    normal, tumor = result["groups"]
+    assert normal["values"] == [6.0, 6.5, 6.25]
+    assert tumor["values"] == [7.0, 7.5, 7.25]

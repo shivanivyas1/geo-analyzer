@@ -162,3 +162,10 @@ You should be able to explain each entry in an interview without notes.
 - **Effect:**
   - Tumor vs normal: 7,157 of 12,502 tested genes have p < 0.05 (the histogram's first bin). 2 of the heatmap's 50 genes are higher in tumors.
   - No gene in the three stored comparisons is untested.
+
+## D18. Show one gene's values per group, computed when asked
+
+- **Decision:** the gene panel asks Python for one gene's values in each group of the current comparison, with D9's quartiles. When paired, the values line up patient by patient.
+- **Alternatives:** storing these values for all 12,502 genes in each comparison, which would add megabytes to every visit.
+- **Why:** the panel's numbers (fold change, p-value, FDR) come from the stored comparison and show at once. Only its plot needs the values, and Python returns them in well under a second.
+- **Effect:** without Python, the panel still shows the stored numbers and says why the plot is missing.

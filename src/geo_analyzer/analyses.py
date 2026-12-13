@@ -145,6 +145,32 @@ def pathways(
     }
 
 
+def gene(bundle: Bundle, gene_id: str, comparison: Mapping[str, object]) -> dict:
+    """One gene's values in each group of a comparison, with their quartiles (decision D18).
+
+    ``comparison`` holds ``compare``'s arguments. When paired, the i-th sample of each group
+    comes from the same patient. The quartiles leave missing values out, as D9's do.
+    """
+    try:
+        row = bundle.genes["gene_id"].index(gene_id)
+    except ValueError:
+        raise ValueError(f"No gene with Entrez ID {gene_id} in this dataset.") from None
+    groups = []
+    columns = comparison_groups(bundle.samples, **comparison)
+    for name, group in zip((comparison["group_a"], comparison["group_b"]), columns, strict=True):
+        values = bundle.matrix[row, group]
+        quartiles = sample_quartiles(values[:, None])
+        groups.append(
+            {
+                "name": name,
+                "sample_id": _pick(bundle.samples["sample_id"], group),
+                "values": _floats(values),
+                **{key: column[0] for key, column in quartiles.items()},
+            }
+        )
+    return {"gene_id": gene_id, "paired": bool(comparison.get("paired", False)), "groups": groups}
+
+
 def versions(bundle: Bundle) -> dict:
     return {
         "python": platform.python_version(),
@@ -160,6 +186,7 @@ FUNCTIONS: dict[str, Callable[..., dict]] = {
     "pca": pca,
     "compare": compare,
     "pathways": pathways,
+    "gene": gene,
     "versions": versions,
 }
 
