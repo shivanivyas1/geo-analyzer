@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
 
+/** The class for a table's <caption>: a legend above the table, as in a paper. */
+export const TABLE_CAPTION = "legend-text caption-top pb-2.5 text-left";
+
 /** A plot with its legend below, as in a paper: a bold title sentence, then a plain
  *  explanation for biologists. */
 export function Figure({

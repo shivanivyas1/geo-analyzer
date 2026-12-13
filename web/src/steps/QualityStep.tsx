@@ -1,96 +1,155 @@
 import { useMemo } from "react";
 import { Alert } from "../components/Alert";
 import { EChart } from "../components/EChart";
+import { Figure, TABLE_CAPTION } from "../components/Figure";
 import { StepHeader } from "../components/StepHeader";
-import { usePythonStatus } from "../python";
-import type { BundleInfo } from "../python/protocol";
-import { type SampleQuartiles, useSampleQuartiles } from "../python/useSampleQuartiles";
-import { boxplotOption } from "./qualityChart";
+import { useManifest } from "../data/bundle";
+import { useJson } from "../data/results";
+import type { QcResult, Samples } from "../data/types";
+import { formatCount, formatFixed } from "../format";
+import { sortRows } from "../table";
+import { boxplotOption, correlationOption, orderByTrait, traitValues } from "./qualityCharts";
 import { stepById } from "./steps";
 
-const CHART_HEIGHT = 360;
-
-/** Step 2: can we trust these samples? M2 shows each sample's value distribution. */
+/** Step 2: can we trust these samples? Everything here is precomputed (qc.json), so it shows
+ *  at once, with or without Python. */
 export function QualityStep({ accession }: { accession: string }) {
-  const quartiles = useSampleQuartiles(accession);
+  const { manifest } = useManifest(accession);
+  const qc = useJson<QcResult>(accession, "qc.json");
+  const samples = useJson<Samples>(accession, "samples.json");
+  const trait = manifest?.traits[0] ?? "tissue";
+  // The heatmap waits for the sample table (small, and already on its way) so it draws once,
+  // grouped; without the table it draws in dataset order.
+  const samplesSettled = samples.data !== undefined || samples.error !== undefined;
   return (
     <>
       <StepHeader step={stepById("quality")} />
-      <section aria-labelledby="sample-distributions" className="max-w-5xl">
-        <h2 id="sample-distributions" className="font-serif text-xl font-semibold text-ink">
-          Expression values in each sample
-        </h2>
-        {quartiles.status === "ready" && (
-          <Distributions result={quartiles.result} info={quartiles.info} />
-        )}
-        {quartiles.status === "loading" && <Waiting />}
-        {quartiles.status === "error" && <Failure message={quartiles.message} />}
-      </section>
-      <p className="mt-8 max-w-3xl text-ink-2">
-        Coming soon to this step: a sample-to-sample correlation heatmap, possible outliers with the
-        reason, and leaving samples out.
-      </p>
+      {qc.error && <Alert>Couldn't load the quality results: {qc.error}</Alert>}
+      {qc.data && (
+        <div className="grid max-w-5xl grid-cols-1 gap-12">
+          <Distributions qc={qc.data} genes={manifest?.n_genes} />
+          <div className="grid grid-cols-1 items-start gap-12 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] xl:gap-10">
+            {samplesSettled && <Correlations qc={qc.data} samples={samples.data} trait={trait} />}
+            <Flagged qc={qc.data} samples={samples.data} trait={trait} />
+          </div>
+        </div>
+      )}
     </>
   );
 }
 
-function Distributions({ result, info }: { result: SampleQuartiles; info: BundleInfo }) {
-  const option = useMemo(() => boxplotOption(result), [result]);
-  const samples = result.sample_id.length;
+function Distributions({ qc, genes }: { qc: QcResult; genes?: number }) {
+  const option = useMemo(() => boxplotOption(qc), [qc]);
+  const n = qc.sample_id.length;
+  const flagged = qc.outlier.filter(Boolean).length;
   return (
-    <>
+    <Figure
+      title="Expression values in each sample."
+      caption={
+        <>
+          One box per sample ({formatCount(n)}), in the order of the dataset. A box spans the middle
+          half of the sample's {genes ? `${formatCount(genes)} ` : ""}gene values, the line inside
+          is the median, and the whiskers reach the lowest and highest values. Samples measured and
+          processed the same way have similar boxes.
+          {flagged > 0 &&
+            ` The ${flagged === 1 ? "sample" : `${flagged} samples`} flagged below ${flagged === 1 ? "has" : "have"} a dark outline.`}
+        </>
+      }
+    >
       <EChart
         option={option}
-        height={CHART_HEIGHT}
-        label={`Box plot of the expression values in each of the ${samples} samples`}
+        height={320}
+        label={`Box plot of the expression values in each of the ${n} samples`}
         data-testid="sample-quartiles-chart"
-        data-samples={samples}
-        className="mt-4"
+        data-samples={n}
       />
-      <p className="mt-2 text-[13px] text-ink-2">Calculated by Python in your browser</p>
-      <details className="mt-4 rounded-ctl bg-side px-4 py-3 text-ink">
-        <summary className="cursor-pointer font-semibold">What am I looking at?</summary>
-        <p className="mt-2 max-w-3xl">
-          Each box is one of the {info.n_samples.toLocaleString("en-US")} samples. It spans the
-          middle half of that sample's {info.n_genes.toLocaleString("en-US")} gene values; the line
-          inside is the median, and the whiskers reach the lowest and highest values. Samples
-          measured and processed the same way should have similar boxes. A sample whose box sits
-          clearly higher or lower than the rest may have a technical problem worth a closer look.
-        </p>
-      </details>
+    </Figure>
+  );
+}
+
+function Correlations({ qc, samples, trait }: { qc: QcResult; samples?: Samples; trait: string }) {
+  const option = useMemo(() => {
+    if (!samples)
+      return correlationOption(
+        qc,
+        qc.sample_id.map((_, i) => i),
+      );
+    const order = orderByTrait(qc.sample_id, samples, trait);
+    return correlationOption(qc, order, traitValues(qc.sample_id, samples, trait));
+  }, [qc, samples, trait]);
+  const n = qc.sample_id.length;
+  return (
+    <Figure
+      title="How alike the samples are."
+      caption={
+        <>
+          Each cell is the Pearson correlation between two samples, over every gene measured in
+          both; darker cells are more alike.{" "}
+          {samples
+            ? `Samples are grouped by ${trait}, so a group that differs from the rest shows as a block.`
+            : "Samples are in the order of the dataset."}
+        </>
+      }
+    >
+      <div className="aspect-[6/5] w-full max-w-[34rem]">
+        <EChart
+          option={option}
+          height="100%"
+          label={`Heatmap of the correlation between each pair of the ${n} samples`}
+          data-testid="correlation-heatmap"
+          data-samples={n}
+        />
+      </div>
+    </Figure>
+  );
+}
+
+function Flagged({ qc, samples, trait }: { qc: QcResult; samples?: Samples; trait: string }) {
+  const values = samples ? traitValues(qc.sample_id, samples, trait) : null;
+  const flagged = sortRows(
+    qc.sample_id.map((_, i) => i).filter((i) => qc.outlier[i]),
+    (i) => qc.median_correlation[i],
+    "ascending",
+  );
+  const cutoff = formatFixed(qc.outlier_cutoff, 3);
+  const rule = (
+    <>
+      A sample is flagged when its median correlation with the other samples is more than 3 scaled
+      MADs (median absolute deviations) below the median of all samples: here, below {cutoff}. Such
+      a sample may come from degraded RNA or a failed hybridization. Flags are advice; no sample is
+      removed.
     </>
   );
-}
-
-function Waiting() {
-  const python = usePythonStatus();
+  if (flagged.length === 0) {
+    return (
+      <p className="legend-text max-w-[68ch]">
+        <b className="font-semibold">No sample was flagged.</b> {rule}
+      </p>
+    );
+  }
   return (
-    <div
-      className="mt-4 flex items-center justify-center rounded-ctl bg-side text-ink-2"
-      style={{ height: CHART_HEIGHT }}
-    >
-      <span className="inline-flex items-center gap-2">
-        <span
-          aria-hidden="true"
-          className="size-2 rounded-full bg-ink-3 motion-safe:animate-pulse"
-        />
-        {python.state === "loading"
-          ? `Waiting for Python: ${python.detail || "starting…"}`
-          : "Calculating with Python…"}
-      </span>
-    </div>
-  );
-}
-
-function Failure({ message }: { message: string }) {
-  const python = usePythonStatus();
-  return (
-    <div className="mt-4">
-      <Alert>
-        {python.state === "error"
-          ? `Python couldn't load (${python.detail}), so this chart can't be calculated.`
-          : `Couldn't calculate this chart: ${message}`}
-      </Alert>
-    </div>
+    <table data-testid="outlier-table" className="booktabs">
+      <caption className={TABLE_CAPTION}>
+        <b className="font-semibold">Possible outliers.</b> {rule}
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Sample</th>
+          <th scope="col">{trait.charAt(0).toUpperCase() + trait.slice(1)}</th>
+          <th scope="col" className="num">
+            Median correlation
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {flagged.map((i) => (
+          <tr key={qc.sample_id[i]}>
+            <td>{qc.sample_id[i]}</td>
+            <td>{values?.[i] ?? "—"}</td>
+            <td className="num">{formatFixed(qc.median_correlation[i], 3)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

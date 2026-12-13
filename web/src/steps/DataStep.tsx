@@ -1,5 +1,6 @@
 import { type ReactNode, useMemo, useState } from "react";
 import { Alert } from "../components/Alert";
+import { TABLE_CAPTION } from "../components/Figure";
 import { SortHeader } from "../components/SortHeader";
 import { StepHeader } from "../components/StepHeader";
 import { type Manifest, type Preparation, useManifest } from "../data/bundle";
@@ -8,8 +9,6 @@ import type { Samples } from "../data/types";
 import { formatCount } from "../format";
 import { type Cell, filterRows, pageOf, type SortDirection, sortRows } from "../table";
 import { stepById } from "./steps";
-
-const CAPTION = "legend-text caption-top pb-2.5 text-left";
 
 /** Step 1: what's in the dataset. Every number comes from the bundle (manifest and samples). */
 export function DataStep({ accession }: { accession: string }) {
@@ -114,7 +113,7 @@ function SmokingByTissue({ counts }: { counts: Record<string, Record<string, num
   const total = tissues.reduce((sum, tissue) => sum + tissueTotal(tissue), 0);
   return (
     <table className="booktabs">
-      <caption className={CAPTION}>
+      <caption className={TABLE_CAPTION}>
         <b className="font-semibold">Samples by tissue and smoking.</b> Smoking as reported for each
         patient: never, former or current smoker.
       </caption>
@@ -179,7 +178,7 @@ function ProbeTable({ preparation }: { preparation: Preparation }) {
   const kept = COLLAPSE_METHODS[preparation.collapse_method] ?? preparation.collapse_method;
   return (
     <table data-testid="probe-table" className="booktabs">
-      <caption className={CAPTION}>
+      <caption className={TABLE_CAPTION}>
         <b className="font-semibold">From probes to genes.</b> The {file.platform} array measures
         probes ({file.title}; annotation of {file.date}). Only probes that match exactly one gene
         are used; when several match the same gene, {kept} is kept.
