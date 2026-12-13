@@ -55,6 +55,9 @@ DEFAULT_LOG2FC = 1.0
 HEATMAP_GENES = 50
 P_HISTOGRAM_BINS = 20
 
+# How the report cites each demo dataset's study.
+DATASET_CITATIONS = {"GSE10072": "Landi et al. 2008, PLoS ONE, PMID 18297132"}
+
 # Comparisons computed at build time and shipped in the bundle, per dataset; the first is
 # the one the app opens with.
 PRECOMPUTED_COMPARISONS = {

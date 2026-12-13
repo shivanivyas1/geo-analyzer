@@ -2,11 +2,58 @@ import { useEffect, useState } from "react";
 import { assetUrl } from "../assetUrl";
 
 /** The bundle format this version reads (geo_analyzer.bundle.BUNDLE_FORMAT_VERSION). */
-export const BUNDLE_FORMAT_VERSION = 2;
+export const BUNDLE_FORMAT_VERSION = 3;
+
+/** The arguments of geo_analyzer.analyses.compare, as a stored result records them. */
+export interface CompareKwargs {
+  trait: string;
+  group_a: string;
+  group_b: string;
+  subset: Record<string, string> | null;
+  paired: boolean;
+  excluded: string[];
+}
+
+/** One precomputed result file and the call that made it. */
+export interface ResultRecord {
+  id: string;
+  function: "qc" | "pca" | "compare" | "pathways";
+  kwargs: Record<string, unknown>;
+  file: string;
+  bytes: number;
+  sha256: string;
+}
+
+type AnnotationCount =
+  | "probes_total"
+  | "probes_unique_gene"
+  | "probes_multi_gene"
+  | "probes_unannotated"
+  | "probes_not_in_annotation"
+  | "probes_control"
+  | "probes_all_missing"
+  | "probes_dropped_by_collapsing"
+  | "genes";
+
+/** How the data was prepared (M1's summary.json), for the Data step. */
+export interface Preparation {
+  annotation_file: { platform: string; title: string; date: string };
+  log_scale: {
+    needs_log2: boolean;
+    transformed: boolean;
+    non_positive_values_set_missing: number;
+    quantiles: Record<"min" | "q25" | "median" | "q75" | "q99" | "max", number>;
+    explanation: string;
+  };
+  collapse_method: string;
+  annotation: Record<AnnotationCount, number>;
+  validation_warnings: string[];
+  smoking_by_tissue?: Record<string, Record<string, number>>;
+}
 
 /** manifest.json of a data bundle, as geo_analyzer.export writes it. */
 export interface Manifest {
-  format_version: 2;
+  format_version: 3;
   accession: string;
   title: string;
   platform: string;
@@ -17,6 +64,13 @@ export interface Manifest {
   complete_pairs: number;
   tissue_counts: Record<string, number>;
   files: Record<string, { bytes: number; sha256: string }>;
+  traits: string[];
+  results: ResultRecord[];
+  default_comparison: string | null;
+  software: Record<string, string>;
+  gene_sets: { name: string; version: string; url: string; license: string; citation: string };
+  preparation: Preparation;
+  citation: string | null;
 }
 
 export async function fetchManifest(

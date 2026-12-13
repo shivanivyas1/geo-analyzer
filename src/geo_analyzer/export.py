@@ -35,6 +35,7 @@ from geo_analyzer.bundle import (
     sha256_hex,
 )
 from geo_analyzer.config import (
+    DATASET_CITATIONS,
     DEFAULT_FDR,
     DEFAULT_LOG2FC,
     HALLMARK,
@@ -54,6 +55,15 @@ SUMMARY_FIELDS = (
     "patients",
     "complete_pairs",
 )
+# How the data was prepared (M1), copied unchanged from summary.json for the Data step.
+PREPARATION_FIELDS = (
+    "annotation_file",
+    "log_scale",
+    "collapse_method",
+    "annotation",
+    "validation_warnings",
+)
+GENE_COLUMNS = ["gene_symbol", "gene_title", "probe_id"]
 
 
 def export_bundle(
@@ -96,7 +106,7 @@ def export_bundle(
     contents = {
         MATRIX_FILE: expression.to_numpy(dtype=np.float64).astype(MATRIX_DTYPE).tobytes(order="C"),
         SAMPLES_FILE: _compact_json(columns(metadata)),
-        GENES_FILE: _compact_json(columns(genes.loc[expression.index, ["gene_symbol"]])),
+        GENES_FILE: _compact_json(columns(genes.loc[expression.index, GENE_COLUMNS])),
         GENE_SETS_FILE: _compact_json(
             {"name": list(gene_sets), "gene_ids": list(gene_sets.values())}
         ),
@@ -127,6 +137,12 @@ def export_bundle(
             "scipy": scipy.__version__,
         },
         "source": _without_download_times(summary["inputs"]),
+        "preparation": {
+            **{field: summary[field] for field in PREPARATION_FIELDS},
+            # Only datasets with a smoking trait have this table.
+            **{key: summary[key] for key in ("smoking_by_tissue",) if key in summary},
+        },
+        "citation": DATASET_CITATIONS.get(summary["accession"]),
     }
 
     if comparisons is None:

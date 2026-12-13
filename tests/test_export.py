@@ -23,13 +23,22 @@ def test_tables_are_stored_column_by_column_in_matrix_order(mini_bundle_dir):
     assert samples["sample_id"] == [f"GSM000000{i}" for i in range(1, 7)]
     assert samples["tissue"] == ["tumor", "normal", "tumor", "normal", "tumor", "normal"]
     assert samples["age"] == [65, 65, 70, 70, 58, 61]
-    assert genes == {"gene_id": ["3310", "5982", "7849"], "gene_symbol": ["HSPA6", "RFC2", "PAX8"]}
+    assert genes == {
+        "gene_id": ["3310", "5982", "7849"],
+        "gene_symbol": ["HSPA6", "RFC2", "PAX8"],
+        "gene_title": [
+            "heat shock protein family A (Hsp70) member 6",
+            "replication factor C subunit 2",
+            "paired box 8",
+        ],
+        "probe_id": ["117_at", "1053_at", "121_at"],
+    }
 
 
 def test_manifest_describes_the_dataset_and_checksums_each_file(mini_bundle_dir):
     manifest = json.loads((mini_bundle_dir / "manifest.json").read_text())
     raw = (mini_bundle_dir / "expression.f32").read_bytes()
-    assert manifest["format_version"] == 2
+    assert manifest["format_version"] == 3
     assert (manifest["accession"], manifest["n_genes"], manifest["n_samples"]) == ("GSE10072", 3, 6)
     assert manifest["tissue_counts"] == {"normal": 3, "tumor": 3}
     assert manifest["pubmed_ids"] == ["18297132"]
@@ -46,6 +55,23 @@ def test_manifest_describes_the_dataset_and_checksums_each_file(mini_bundle_dir)
     assert set(manifest["software"]) == {"geo_analyzer", "numpy", "pandas", "python", "scipy"}
     assert manifest["traits"] == ["tissue", "smoking", "sex", "age", "stage"]
     assert manifest["gene_sets"]["version"] == "2026.2.Hs"
+
+
+def test_manifest_carries_the_preparation_summary(mini_bundle_dir):
+    preparation = json.loads((mini_bundle_dir / "manifest.json").read_text())["preparation"]
+    assert (preparation["annotation"]["probes_total"], preparation["annotation"]["genes"]) == (8, 3)
+    assert preparation["collapse_method"] == "max_mean"
+    assert preparation["annotation_file"]["date"] == "Aug 09 2016"
+    assert (
+        preparation["log_scale"]["explanation"]
+        == "Values span 4.0-13.2: they already look log2-scaled."
+    )
+    assert preparation["validation_warnings"] == []
+
+
+def test_manifest_cites_the_dataset(mini_bundle_dir):
+    manifest = json.loads((mini_bundle_dir / "manifest.json").read_text())
+    assert manifest["citation"] == "Landi et al. 2008, PLoS ONE, PMID 18297132"
 
 
 def test_exporting_twice_gives_identical_files(mini_bundle_dir, tmp_path, export_mini):

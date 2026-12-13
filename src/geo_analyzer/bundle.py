@@ -3,7 +3,7 @@
     manifest.json    dataset facts, the size and SHA-256 of every other file, software versions
     expression.f32   the gene x sample matrix: float32, little-endian, one row per gene
     samples.json     sample metadata, one list per column, in matrix column order
-    genes.json       gene IDs and symbols, in matrix row order
+    genes.json       gene IDs, symbols, names and the probe kept for each gene, in matrix row order
     gene_sets.json   the gene sets pathway analysis tests: names and Entrez IDs
 
 The manifest's ``results`` lists precomputed analysis results (qc.json, pca.json,
@@ -24,7 +24,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-BUNDLE_FORMAT_VERSION = 2
+BUNDLE_FORMAT_VERSION = 3
 MANIFEST_FILE = "manifest.json"
 MATRIX_FILE = "expression.f32"
 SAMPLES_FILE = "samples.json"
@@ -40,7 +40,7 @@ class Bundle:
     manifest: dict
     matrix: np.ndarray  # genes x samples, float64
     samples: dict[str, list]  # one list per column; "sample_id" follows the matrix columns
-    genes: dict[str, list]  # "gene_id" and "gene_symbol", following the matrix rows
+    genes: dict[str, list]  # gene_id, gene_symbol, gene_title, probe_id; in matrix row order
     gene_sets: dict[str, list[str]]  # set name -> Entrez IDs, in file order
 
 

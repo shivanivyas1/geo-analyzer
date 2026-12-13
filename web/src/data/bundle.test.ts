@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { fetchManifest } from "./bundle";
 
-const manifest = { format_version: 2, accession: "GSE10072" };
+const manifest = { format_version: 3, accession: "GSE10072" };
 
 function fakeFetch(response: Response) {
   const calls: { url: string; init?: RequestInit }[] = [];
@@ -27,9 +27,9 @@ test("a missing bundle rejects with the HTTP status", async () => {
 });
 
 test("a bundle in a newer format is refused", async () => {
-  const { fn } = fakeFetch(new Response(JSON.stringify({ ...manifest, format_version: 3 })));
+  const { fn } = fakeFetch(new Response(JSON.stringify({ ...manifest, format_version: 4 })));
   await expect(fetchManifest("GSE10072", fn)).rejects.toThrow(
-    "uses format 3; this version reads format 2",
+    "uses format 4; this version reads format 3",
   );
 });
 

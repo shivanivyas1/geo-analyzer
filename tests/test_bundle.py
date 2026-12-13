@@ -38,9 +38,9 @@ def test_a_damaged_matrix_is_refused(files, damage):
 
 def test_a_newer_bundle_format_is_refused(files):
     manifest = json.loads(files["manifest.json"])
-    manifest["format_version"] = 3
+    manifest["format_version"] = 4
     files["manifest.json"] = json.dumps(manifest).encode()
-    with pytest.raises(ValueError, match="format 3"):
+    with pytest.raises(ValueError, match="format 4"):
         read_bundle(files)
 
 
