@@ -9,7 +9,7 @@ const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
  *  holds the gene search. */
 export function TopBar({ accession }: { accession?: string }) {
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-white">
+    <header className="sticky top-0 z-20 border-b border-line bg-white print:hidden">
       <div className="flex h-15 items-center gap-3 px-4 sm:gap-5 sm:pr-[22px] sm:pl-5">
         <a
           href="#/"

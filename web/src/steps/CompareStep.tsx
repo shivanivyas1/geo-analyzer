@@ -1,6 +1,6 @@
 import { useDeferredValue, useId, useMemo, useState } from "react";
-import { DOWN, SAME, UP } from "../colors";
 import { Alert } from "../components/Alert";
+import { CHANGE_COLORS, ChangeLegend, Dot } from "../components/ChangeLegend";
 import { DownloadButton } from "../components/DownloadButton";
 import { EChart, type ItemClick } from "../components/EChart";
 import { Figure } from "../components/Figure";
@@ -259,36 +259,6 @@ function Results({
         />
       </Figure>
     </>
-  );
-}
-
-const CHANGE_COLORS = { up: UP, down: DOWN, same: SAME };
-
-function Dot({ color }: { color: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="inline-block size-2.5 shrink-0 rounded-full"
-      style={{ backgroundColor: color }}
-    />
-  );
-}
-
-function ChangeLegend({ groupA, groupB }: { groupA: string; groupB: string }) {
-  const items = [
-    { color: CHANGE_COLORS.up, label: `higher in ${groupB}` },
-    { color: CHANGE_COLORS.down, label: `higher in ${groupA}` },
-    { color: CHANGE_COLORS.same, label: "not changed" },
-  ];
-  return (
-    <ul aria-label="Colors" className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink">
-      {items.map(({ color, label }) => (
-        <li key={label} className="inline-flex items-center gap-1.5">
-          <Dot color={color} />
-          {label}
-        </li>
-      ))}
-    </ul>
   );
 }
 

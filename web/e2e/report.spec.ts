@@ -1,0 +1,62 @@
+import { readFile } from "node:fs/promises";
+import { expect, test } from "@playwright/test";
+
+const REPORT = "./#/GSE10072/report";
+
+test("the report sums up the analysis with its methods and citations", async ({ page }) => {
+  await page.goto(REPORT);
+  const report = page.getByTestId("report");
+  await expect(report).toContainText("559");
+  await expect(report.getByTestId("methods")).toContainText("Welch's t-test");
+  await expect(report).toContainText("Landi et al. 2008");
+  await expect(report).toContainText("Liberzon et al. 2015");
+  await expect(report.getByTestId("volcano")).toBeVisible();
+});
+
+test("each download holds its table", async ({ page }) => {
+  await page.goto(REPORT);
+  await expect(page.getByTestId("report")).toContainText("559");
+  const downloads: [string, string, string][] = [
+    ["Samples (CSV)", "GSE10072_samples.csv", "sample_id,patient_id,tissue,"],
+    [
+      "Quality (CSV)",
+      "GSE10072_quality.csv",
+      "sample_id,min,q1,median,q3,max,median_correlation,flagged",
+    ],
+    ["All genes (CSV)", "GSE10072_tumor-vs-normal_genes.csv", "gene_id,gene_symbol,"],
+    [
+      "Gene sets (CSV)",
+      "GSE10072_tumor-vs-normal_gene_sets.csv",
+      "direction,gene_set,size,changed,",
+    ],
+    ["Settings (JSON)", "GSE10072_settings.json", "{"],
+  ];
+  for (const [button, filename, start] of downloads) {
+    const downloading = page.waitForEvent("download");
+    await page.getByRole("button", { name: button }).click();
+    const download = await downloading;
+    expect(download.suggestedFilename()).toBe(filename);
+    const text = await readFile(await download.path(), "utf8");
+    expect(text.startsWith(start), `${filename} starts with ${start}`).toBe(true);
+    if (filename.endsWith(".json")) expect(JSON.parse(text).cutoffs.fdr).toBe(0.05);
+  }
+});
+
+test("the report follows the Compare settings", async ({ page }) => {
+  await page.goto(`${REPORT}?fc=1.5`);
+  await expect(page.getByTestId("report")).toContainText("1,490");
+  const methods = page.getByTestId("methods");
+  await expect(methods).toContainText("1.5-fold");
+  await expect(methods).toContainText("recalculated in the browser", { timeout: 60_000 });
+});
+
+test("printing hides the app around the report", async ({ page }) => {
+  await page.goto(REPORT);
+  await expect(page.getByTestId("methods")).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByRole("navigation", { name: "Steps" })).toBeHidden();
+  await expect(page.getByRole("banner")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Print or save as PDF" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Samples (CSV)" })).toBeHidden();
+  await expect(page.getByTestId("methods")).toBeVisible();
+});

@@ -1,0 +1,136 @@
+import { expect, test } from "vitest";
+import type { Manifest } from "../data/bundle";
+import type { Comparison } from "../data/results";
+import type { QcResult, Samples } from "../data/types";
+import { TUMOR_VS_NORMAL } from "./compare.fixture";
+import { methodsText, qualityCsv, samplesCsv, settingsJson } from "./report";
+
+const MANIFEST = {
+  accession: "GSE10072",
+  title: "Gene expression signature of cigarette smoking",
+  platform: "GPL96",
+  n_genes: 12502,
+  n_samples: 107,
+  software: {
+    geo_analyzer: "0.1.0",
+    numpy: "2.5.5",
+    pandas: "3.1.2",
+    python: "3.12.12",
+    scipy: "1.18.1",
+  },
+  gene_sets: {
+    name: "MSigDB Hallmark",
+    version: "2026.2.Hs",
+    url: "https://data.broadinstitute.org/gsea-msigdb/msigdb/release/2026.2.Hs/h.all.v2026.2.Hs.entrez.gmt",
+    license: "CC BY 4.0",
+    citation: "Liberzon et al. 2015, Cell Systems, PMID 26771021",
+  },
+  preparation: {
+    annotation_file: {
+      platform: "GPL96",
+      title: "[HG-U133A] Affymetrix Human Genome U133A Array",
+      date: "Aug 09 2016",
+    },
+    log_scale: { needs_log2: false, transformed: false },
+    collapse_method: "max_mean",
+  },
+  citation: "Landi et al. 2008, PLoS ONE, PMID 18297132",
+} as unknown as Manifest;
+
+const COMPARISON: Comparison = {
+  id: "tumor-vs-normal",
+  file: "compare.tumor-vs-normal.json",
+  kwargs: TUMOR_VS_NORMAL,
+};
+const PAIRED: Comparison = {
+  id: "tumor-vs-normal-paired",
+  file: "compare.tumor-vs-normal-paired.json",
+  kwargs: { ...TUMOR_VS_NORMAL, paired: true },
+};
+const INPUT = {
+  manifest: MANIFEST,
+  comparison: COMPARISON,
+  pairs: null,
+  fdr: 0.05,
+  log2fc: 1,
+  fold: 2,
+  browserPython: null,
+};
+
+test("methodsText says what was done, in order, with the numbers that matter", () => {
+  const text = methodsText(INPUT);
+  for (const part of [
+    "GSE10072",
+    "GPL96",
+    "107 samples",
+    "12,502 genes",
+    "Welch's t-test",
+    "Benjamini–Hochberg",
+    "FDR < 0.05",
+    "2-fold",
+    "Hallmark",
+    "2026.2.Hs",
+    "NumPy 2.5.5",
+  ]) {
+    expect(text).toContain(part);
+  }
+  expect(text.indexOf("GSE10072")).toBeLessThan(text.indexOf("Welch's t-test"));
+  expect(text.indexOf("Welch's t-test")).toBeLessThan(text.indexOf("Hallmark"));
+  expect(text).not.toContain("recalculated in the browser");
+});
+
+test("methodsText names the paired test and the browser recalculation when they apply", () => {
+  expect(methodsText({ ...INPUT, comparison: PAIRED, pairs: 33 })).toContain(
+    "paired t-test on 33 complete pairs",
+  );
+  const browserPython = "Python 3.14.2, NumPy 2.4.6, SciPy 1.18.0, Pyodide 314.0.8";
+  expect(methodsText({ ...INPUT, browserPython })).toContain(
+    `recalculated in the browser with ${browserPython}`,
+  );
+});
+
+test("settingsJson records the comparison, cutoffs and link", () => {
+  const json = settingsJson({
+    manifest: MANIFEST,
+    comparison: COMPARISON,
+    fdr: 0.05,
+    log2fc: 1,
+    fold: 2,
+    direction: "all",
+    url: "https://example.org/#/GSE10072/report",
+  });
+  const settings = JSON.parse(json);
+  expect(settings.comparison.id).toBe("tumor-vs-normal");
+  expect(settings.comparison.group_b).toBe("tumor");
+  expect(settings.cutoffs).toEqual({ fdr: 0.05, log2fc: 1, fold: 2 });
+  expect(settings.gene_sets).toEqual({ name: "MSigDB Hallmark", version: "2026.2.Hs" });
+  expect(settings.url).toBe("https://example.org/#/GSE10072/report");
+  expect(json).toContain('\n  "accession": "GSE10072"');
+});
+
+test("samplesCsv writes every column of the sample table", () => {
+  const samples = {
+    sample_id: ["GSM1", "GSM2"],
+    tissue: ["tumor", "normal"],
+    age: [69, null],
+  } as Samples;
+  expect(samplesCsv(samples)).toBe("sample_id,tissue,age\nGSM1,tumor,69\nGSM2,normal,\n");
+});
+
+test("qualityCsv writes each sample's quartiles, median correlation and flag", () => {
+  const qc = {
+    sample_id: ["GSM1"],
+    min: [3.5],
+    q1: [6],
+    median: [7.25],
+    q3: [8.5],
+    max: [15],
+    median_correlation: [0.88],
+    outlier: [true],
+    outlier_cutoff: 0.9,
+    correlation: [[1]],
+  } as QcResult;
+  expect(qualityCsv(qc)).toBe(
+    "sample_id,min,q1,median,q3,max,median_correlation,flagged\nGSM1,3.5,6,7.25,8.5,15,0.88,true\n",
+  );
+});

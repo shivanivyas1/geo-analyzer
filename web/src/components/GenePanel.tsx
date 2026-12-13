@@ -81,7 +81,7 @@ export function GenePanel({ accession, geneId }: { accession: string; geneId: st
     <dialog
       ref={dialog}
       aria-labelledby={headingId}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(46rem,calc(100vw-2rem))] max-w-none overflow-y-auto rounded-ctl border border-line bg-white p-0 text-ink shadow-[0_18px_48px_rgba(26,29,33,0.2)] backdrop:bg-ink/40"
+      className="m-auto max-h-[calc(100dvh-2rem)] print:hidden w-[min(46rem,calc(100vw-2rem))] max-w-none overflow-y-auto rounded-ctl border border-line bg-white p-0 text-ink shadow-[0_18px_48px_rgba(26,29,33,0.2)] backdrop:bg-ink/40"
     >
       <div className="px-5 pt-5 pb-6 sm:px-7 sm:pt-6 sm:pb-7">
         <header className="flex items-start gap-4">

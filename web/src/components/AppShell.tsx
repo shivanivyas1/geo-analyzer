@@ -32,7 +32,7 @@ export function AppShell({ route, children }: { route: StepRoute; children: Reac
     <>
       <TopBar accession={route.accession} />
       <div className="flex flex-1 flex-col md:flex-row">
-        <aside className="border-b border-line bg-side md:w-[216px] md:shrink-0 md:border-r md:border-b-0">
+        <aside className="border-b border-line bg-side md:w-[216px] md:shrink-0 md:border-r md:border-b-0 print:hidden">
           <div className="md:sticky md:top-15 md:max-h-[calc(100vh-3.75rem)] md:overflow-y-auto">
             <button
               type="button"
@@ -108,7 +108,7 @@ export function AppShell({ route, children }: { route: StepRoute; children: Reac
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1 px-4 pt-6 pb-12 sm:px-8 md:px-9 md:pt-7">
+        <main className="min-w-0 flex-1 px-4 pt-6 pb-12 sm:px-8 md:px-9 md:pt-7 print:p-0">
           {/* Keyed by step, so moving to another step clears an error. */}
           <StepErrorBoundary key={route.step} step={current}>
             {children}

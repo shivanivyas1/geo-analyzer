@@ -56,6 +56,24 @@
   color-scheme: light;
 }
 
+/* Paper: the top bar, step list, buttons and gene panel carry print:hidden; the step takes the
+   page. Charts keep their colors, and a figure or table row isn't split across pages. */
+@media print {
+  @page {
+    margin: 16mm 14mm;
+  }
+  body {
+    print-color-adjust: exact;
+  }
+  figure,
+  tr {
+    break-inside: avoid;
+  }
+  h2 {
+    break-after: avoid;
+  }
+}
+
 @layer base {
   body {
     background: #fff;

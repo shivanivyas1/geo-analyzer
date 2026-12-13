@@ -6,13 +6,12 @@ import { StepHeader } from "./components/StepHeader";
 import { TopBar } from "./components/TopBar";
 import { type Route, useRoute } from "./route";
 import { DataStep } from "./steps/DataStep";
-import { StepPlaceholder } from "./steps/StepPlaceholder";
 import { type StepId, stepById } from "./steps/steps";
 
 type StepComponent = ComponentType<{ accession: string }>;
 
 // The steps with charts download when they first open, so ECharts never slows the first screen.
-const LAZY_STEPS: Partial<Record<StepId, LazyExoticComponent<StepComponent>>> = {
+const LAZY_STEPS: Record<Exclude<StepId, "data">, LazyExoticComponent<StepComponent>> = {
   quality: lazy(() =>
     import("./steps/QualityStep").then((module) => ({ default: module.QualityStep })),
   ),
@@ -24,6 +23,9 @@ const LAZY_STEPS: Partial<Record<StepId, LazyExoticComponent<StepComponent>>> = 
   ),
   pathways: lazy(() =>
     import("./steps/PathwaysStep").then((module) => ({ default: module.PathwaysStep })),
+  ),
+  report: lazy(() =>
+    import("./steps/ReportStep").then((module) => ({ default: module.ReportStep })),
   ),
 };
 
@@ -60,7 +62,6 @@ export function App() {
 function StepPage({ accession, step }: { accession: string; step: StepId }) {
   if (step === "data") return <DataStep accession={accession} />;
   const LazyStep = LAZY_STEPS[step];
-  if (!LazyStep) return <StepPlaceholder step={stepById(step)} />;
   return (
     <Suspense
       fallback={

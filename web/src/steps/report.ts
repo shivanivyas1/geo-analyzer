@@ -1,0 +1,148 @@
+import { type CsvField, toCsv } from "../csv";
+import type { Manifest } from "../data/bundle";
+import type { Comparison } from "../data/results";
+import type { QcResult, Samples } from "../data/types";
+import { formatCount } from "../format";
+import type { Direction } from "../settings";
+
+/** The Report step's text and files. Every number in them comes from Python's results or the
+ *  bundle's manifest; this only writes them out. */
+
+export interface MethodsInput {
+  manifest: Manifest;
+  comparison: Comparison;
+  /** Complete pairs in a paired comparison; null when unpaired. */
+  pairs: number | null;
+  fdr: number;
+  log2fc: number;
+  fold: number;
+  /** Python's versions in the browser, when it recalculated the gene sets; else null. */
+  browserPython: string | null;
+}
+
+const COLLAPSE: Record<string, string> = {
+  max_mean:
+    "where several probes matched one gene, the one with the highest mean expression was kept",
+};
+
+/** How each piece of software is written, in the order they're named. */
+const SOFTWARE: [key: string, name: string][] = [
+  ["geo_analyzer", "geo_analyzer"],
+  ["python", "Python"],
+  ["numpy", "NumPy"],
+  ["pandas", "pandas"],
+  ["scipy", "SciPy"],
+];
+
+/** "a, b and c" */
+function list(items: string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+}
+
+/** The methods as one paragraph, ready for a paper's methods section. */
+export function methodsText({
+  manifest,
+  comparison,
+  pairs,
+  fdr,
+  log2fc,
+  fold,
+  browserPython,
+}: MethodsInput): string {
+  const prep = manifest.preparation;
+  const { trait, group_a: a, group_b: b, subset, paired, excluded } = comparison.kwargs;
+  const among = Object.values(subset ?? {})
+    .map((value) => `, among ${value} samples only`)
+    .join("");
+  const leftOut =
+    excluded.length > 0
+      ? `, leaving out ${excluded.length === 1 ? "sample" : "samples"} ${list(excluded)}`
+      : "";
+  const test = paired ? `a paired t-test on ${pairs ?? "the"} complete pairs` : "Welch's t-test";
+  const collapse =
+    COLLAPSE[prep.collapse_method] ?? `probes for one gene were combined (${prep.collapse_method})`;
+  const known = new Set(SOFTWARE.map(([key]) => key));
+  const software = [
+    ...SOFTWARE.filter(([key]) => manifest.software[key]).map(
+      ([key, name]) => `${name} ${manifest.software[key]}`,
+    ),
+    ...Object.entries(manifest.software)
+      .filter(([key]) => !known.has(key))
+      .map(([key, version]) => `${key} ${version}`),
+  ];
+
+  const sentences = [
+    `Expression data for ${manifest.accession} (platform ${manifest.platform}, ${formatCount(manifest.n_samples)} samples) came from the Gene Expression Omnibus.`,
+    prep.log_scale.transformed
+      ? "Values were log2-transformed."
+      : "Values were already on a log2 scale and were used as given.",
+    `Probes were mapped to genes with the ${prep.annotation_file.title} annotation (${prep.annotation_file.date}); probes matching no gene or several genes were set aside, and ${collapse}, giving ${formatCount(manifest.n_genes)} genes.`,
+    `For each gene, ${b} and ${a} samples (${trait})${among}${leftOut} were compared with ${test}; the log2 fold change is the mean log2 expression in ${b} minus that in ${a}, and p-values were adjusted across genes with the Benjamini–Hochberg method (FDR).`,
+    `A gene counted as changed at FDR < ${fdr} and at least ${fold}-fold (|log2 fold change| ≥ ${Number(log2fc.toFixed(3))}).`,
+    `Over-representation of the changed genes, and of those higher in each group, in the ${manifest.gene_sets.name} gene sets (version ${manifest.gene_sets.version}) was tested with a one-sided hypergeometric test against all tested genes, with Benjamini–Hochberg FDR across sets.`,
+    `Results were computed with ${list(software)}.`,
+  ];
+  if (browserPython) {
+    sentences.push(
+      `Gene sets at these cutoffs were recalculated in the browser with ${browserPython}.`,
+    );
+  }
+  return sentences.join(" ");
+}
+
+/** The choices behind the report, as pretty-printed JSON, so the analysis can be redone. */
+export function settingsJson({
+  manifest,
+  comparison,
+  fdr,
+  log2fc,
+  fold,
+  direction,
+  url,
+}: {
+  manifest: Manifest;
+  comparison: Comparison;
+  fdr: number;
+  log2fc: number;
+  fold: number;
+  direction: Direction;
+  url: string;
+}): string {
+  const settings = {
+    accession: manifest.accession,
+    comparison: { id: comparison.id, ...comparison.kwargs },
+    cutoffs: { fdr, log2fc, fold },
+    direction,
+    gene_sets: { name: manifest.gene_sets.name, version: manifest.gene_sets.version },
+    software: manifest.software,
+    url,
+  };
+  return `${JSON.stringify(settings, null, 2)}\n`;
+}
+
+/** Every column of the sample table, in its order. */
+export function samplesCsv(samples: Samples): string {
+  const columns = Object.keys(samples);
+  const rows: CsvField[][] = samples.sample_id.map((_, i) =>
+    columns.map((column) => samples[column][i] ?? null),
+  );
+  return toCsv(columns, rows);
+}
+
+/** Each sample's quartiles, its median correlation with the others, and whether it was
+ *  flagged. */
+export function qualityCsv(qc: QcResult): string {
+  const header = ["sample_id", "min", "q1", "median", "q3", "max", "median_correlation", "flagged"];
+  const rows: CsvField[][] = qc.sample_id.map((id, i) => [
+    id,
+    qc.min[i],
+    qc.q1[i],
+    qc.median[i],
+    qc.q3[i],
+    qc.max[i],
+    qc.median_correlation[i],
+    qc.outlier[i],
+  ]);
+  return toCsv(header, rows);
+}
