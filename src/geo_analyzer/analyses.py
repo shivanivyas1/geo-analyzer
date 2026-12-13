@@ -18,7 +18,13 @@ import scipy
 
 from geo_analyzer import __version__
 from geo_analyzer.bundle import Bundle
-from geo_analyzer.config import DEFAULT_FDR, DEFAULT_LOG2FC
+from geo_analyzer.config import (
+    DEFAULT_FDR,
+    DEFAULT_LOG2FC,
+    HEATMAP_GENES,
+    MIN_SAMPLES_PER_GROUP,
+    P_HISTOGRAM_BINS,
+)
 from geo_analyzer.pathways import over_representation
 from geo_analyzer.pca import pca as principal_components
 from geo_analyzer.pca import trait_associations
@@ -86,6 +92,10 @@ def compare(
     excluded: Sequence[str] = (),
 ) -> dict:
     a, b, test = _two_groups(bundle, trait, group_a, group_b, subset, paired, excluded)
+    # The compared samples, group A first: the MA plot's means and the heatmap's columns.
+    values = bundle.matrix[:, np.concatenate([a, b])]
+    tested = ~np.isnan(test.p)
+    counts, edges = np.histogram(test.p[tested], bins=P_HISTOGRAM_BINS, range=(0.0, 1.0))
     return {
         "samples_a": _pick(bundle.samples["sample_id"], a),
         "samples_b": _pick(bundle.samples["sample_id"], b),
@@ -97,6 +107,11 @@ def compare(
         "fdr": _floats(bh_fdr(test.p)),
         "n_a": [int(n) for n in test.n_a],
         "n_b": [int(n) for n in test.n_b],
+        "tested": int(tested.sum()),
+        "mean_all": _floats(_row_mean_sd(values)[0]),
+        "p_histogram": {"edges": _floats(edges), "counts": [int(c) for c in counts]},
+        "top_genes": _top_genes(values, test),
+        "not_tested": _not_tested(test, group_a, group_b, paired),
     }
 
 
@@ -163,6 +178,53 @@ def _two_groups(
     )
     test = (paired_t if paired else welch_t)(bundle.matrix[:, a], bundle.matrix[:, b])
     return a, b, test
+
+
+def _row_mean_sd(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Each row's mean and standard deviation (n - 1) over the values present; NaN when a
+    row has too few values, without a warning."""
+    present = ~np.isnan(values)
+    n = present.sum(axis=1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        mean = np.where(present, values, 0.0).sum(axis=1) / n
+        deviations = np.where(present, values - mean[:, None], 0.0)
+        sd = np.sqrt((deviations**2).sum(axis=1) / (n - 1))
+    return mean, sd
+
+
+def _top_genes(values: np.ndarray, test: TwoGroupTest) -> dict:
+    """The heatmap: the HEATMAP_GENES tested genes with the smallest p-values (a tie goes to
+    the earlier gene), those higher in group B first, each part by p-value. Each row is
+    z-scored over the compared samples."""
+    tested = np.flatnonzero(~np.isnan(test.p))
+    smallest = tested[np.argsort(test.p[tested], kind="stable")][:HEATMAP_GENES]
+    higher_in_b = test.log2fc[smallest] > 0
+    rows = np.concatenate([smallest[higher_in_b], smallest[~higher_in_b]])
+    mean, sd = _row_mean_sd(values[rows])
+    with np.errstate(divide="ignore", invalid="ignore"):
+        z = (values[rows] - mean[:, None]) / sd[:, None]
+    return {"gene_index": [int(i) for i in rows], "z": [_floats(row) for row in z]}
+
+
+def _not_tested(test: TwoGroupTest, group_a: str, group_b: str, paired: bool) -> dict:
+    """Every gene without a p-value, and why, in words the app shows as they are."""
+    untested = np.flatnonzero(np.isnan(test.p))
+    reasons = []
+    for i in untested:
+        if paired:
+            too_few = test.n_a[i] < MIN_SAMPLES_PER_GROUP
+            reasons.append(
+                f"fewer than {MIN_SAMPLES_PER_GROUP} complete pairs"
+                if too_few
+                else "the paired differences don't vary"
+            )
+        elif test.n_a[i] < MIN_SAMPLES_PER_GROUP:
+            reasons.append(f"fewer than {MIN_SAMPLES_PER_GROUP} values in {group_a}")
+        elif test.n_b[i] < MIN_SAMPLES_PER_GROUP:
+            reasons.append(f"fewer than {MIN_SAMPLES_PER_GROUP} values in {group_b}")
+        else:
+            reasons.append("no variation in either group")
+    return {"gene_index": [int(i) for i in untested], "reason": reasons}
 
 
 def _gene_set_table(table: dict[str, list]) -> dict[str, list]:

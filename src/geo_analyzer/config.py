@@ -50,6 +50,11 @@ GENE_SET_MAX = 500
 DEFAULT_FDR = 0.05
 DEFAULT_LOG2FC = 1.0
 
+# Compare step figures (decision D17): the heatmap shows this many genes with the smallest
+# p-values; the p-value histogram has this many equal bins between 0 and 1.
+HEATMAP_GENES = 50
+P_HISTOGRAM_BINS = 20
+
 # Comparisons computed at build time and shipped in the bundle, per dataset; the first is
 # the one the app opens with.
 PRECOMPUTED_COMPARISONS = {

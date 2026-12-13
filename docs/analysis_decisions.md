@@ -146,3 +146,19 @@ You should be able to explain each entry in an interview without notes.
 - **Alternatives:** rounded numbers, for files about 40% smaller.
 - **Why:** precomputed and live results can't disagree. A gene near a cutoff falls on the same side in the table and in Pathways.
 - **Effect:** the demo's data is 6,886,527 bytes gzipped, within the 8,000,000-byte budget. Pyodide matches every stored result; the slowest call takes 416 ms.
+
+## D17. Give the Compare step's figures their numbers from Python
+
+- **Decision:** `compare` also returns the numbers its figures need, over the compared samples:
+  - each gene's mean, for the MA plot;
+  - the tested p-values counted in 20 bins of 0.05, for the histogram;
+  - for the heatmap, the 50 tested genes with the smallest p-values, each z-scored over the compared samples (standard deviation with n − 1). Genes higher in group B come first, then the rest, each part by p-value.
+
+  Untested genes come back with the reason, in words.
+- **Alternatives:**
+  - Computing these numbers in the page.
+  - A heatmap of the genes that pass the current cutoffs. It would change with every cutoff and couldn't be stored.
+- **Why:** JavaScript never computes statistics. The 50 smallest p-values don't depend on the cutoffs, so one stored result serves every cutoff.
+- **Effect:**
+  - Tumor vs normal: 7,157 of 12,502 tested genes have p < 0.05 (the histogram's first bin). 2 of the heatmap's 50 genes are higher in tumors.
+  - No gene in the three stored comparisons is untested.

@@ -1,7 +1,11 @@
 import json
+from dataclasses import replace
 
 import numpy as np
+import pytest
+from scipy import stats as scipy_stats
 
+from geo_analyzer import analyses
 from geo_analyzer.analyses import run
 from geo_analyzer.stats import bh_fdr
 
@@ -66,3 +70,92 @@ def test_pathways_with_no_changed_genes_gives_p_of_one(toy_bundle):
 
 def test_versions_name_each_package(toy_bundle):
     assert set(call(toy_bundle, "versions")) == {"python", "numpy", "scipy", "geo_analyzer"}
+
+
+# --- What the Compare step's figures need (decision D17) ---
+
+NORMAL_THEN_TUMOR = [1, 3, 5, 7, 9, 11, 0, 2, 4, 6, 8, 10]  # toy columns: group A, then group B
+
+
+def changed_toy(toy_bundle, change):
+    """The toy bundle with ``change(matrix)`` applied to a copy of its matrix."""
+    matrix = toy_bundle.matrix.copy()
+    change(matrix)
+    return replace(toy_bundle, matrix=matrix)
+
+
+def test_compare_counts_the_tested_genes(toy_bundle):
+    assert call(toy_bundle, "compare", **TUMOR_VS_NORMAL)["tested"] == 39
+
+
+def test_mean_all_is_each_genes_mean_over_the_compared_samples(toy_bundle):
+    result = call(toy_bundle, "compare", **TUMOR_VS_NORMAL)
+    np.testing.assert_allclose(result["mean_all"], toy_bundle.matrix.mean(axis=1))
+    current = call(toy_bundle, "compare", **TUMOR_VS_NORMAL, subset={"smoking": "current"})
+    np.testing.assert_allclose(current["mean_all"], toy_bundle.matrix[:, :6].mean(axis=1))
+
+
+def test_mean_all_ignores_missing_values(toy_bundle):
+    bundle = changed_toy(toy_bundle, lambda m: m.__setitem__((0, 0), np.nan))
+    result = call(bundle, "compare", **TUMOR_VS_NORMAL)
+    assert result["mean_all"][0] == pytest.approx(np.nanmean(bundle.matrix[0]))
+
+
+def test_p_histogram_puts_the_tested_p_values_in_20_bins(toy_bundle):
+    result = call(toy_bundle, "compare", **TUMOR_VS_NORMAL)
+    tested_p = [p for p in result["p"] if p is not None]
+    histogram = result["p_histogram"]
+    assert histogram["counts"] == np.histogram(tested_p, bins=20, range=(0, 1))[0].tolist()
+    assert sum(histogram["counts"]) == 39
+    np.testing.assert_allclose(histogram["edges"], np.linspace(0, 1, 21))
+
+
+def test_top_genes_hold_the_smallest_p_values_higher_in_b_first(toy_bundle, monkeypatch):
+    monkeypatch.setattr(analyses, "HEATMAP_GENES", 6)
+
+    def lower_in_tumors(matrix):
+        matrix[20:23, 0::2] -= 3.0
+
+    bundle = changed_toy(toy_bundle, lower_in_tumors)
+    result = call(bundle, "compare", **TUMOR_VS_NORMAL)
+    p, lfc = result["p"], result["log2fc"]
+    tested = [i for i, value in enumerate(p) if value is not None]
+    first6 = sorted(tested, key=lambda i: (p[i], i))[:6]
+    top = result["top_genes"]
+    assert {lfc[i] > 0 for i in top["gene_index"]} == {True, False}  # both directions
+    assert top["gene_index"] == [i for i in first6 if lfc[i] > 0] + [
+        i for i in first6 if lfc[i] <= 0
+    ]
+    for gene, row in zip(top["gene_index"], top["z"], strict=True):
+        values = bundle.matrix[gene, NORMAL_THEN_TUMOR]
+        assert row == pytest.approx(scipy_stats.zscore(values, ddof=1))
+
+
+def test_top_gene_z_scores_skip_missing_values(toy_bundle):
+    bundle = changed_toy(toy_bundle, lambda m: m.__setitem__((0, 1), np.nan))
+    top = call(bundle, "compare", **TUMOR_VS_NORMAL)["top_genes"]
+    row = top["z"][top["gene_index"].index(0)]
+    assert row[0] is None  # column 1 (s2) is the first sample of group A
+    values = bundle.matrix[0, NORMAL_THEN_TUMOR]
+    expected = scipy_stats.zscore(values, ddof=1, nan_policy="omit")
+    assert row[1:] == pytest.approx(expected[1:].tolist())
+
+
+def test_untested_genes_are_listed_with_the_reason(toy_bundle):
+    unpaired = call(toy_bundle, "compare", **TUMOR_VS_NORMAL)
+    assert unpaired["not_tested"] == {
+        "gene_index": [39],
+        "reason": ["no variation in either group"],
+    }
+    paired = call(toy_bundle, "compare", **TUMOR_VS_NORMAL, paired=True)
+    assert paired["not_tested"]["reason"] == ["the paired differences don't vary"]
+
+
+def test_a_group_with_too_few_values_is_named(toy_bundle):
+    bundle = changed_toy(toy_bundle, lambda m: m.__setitem__((0, [1, 3, 5, 7]), np.nan))
+    for paired, reason in [
+        (False, "fewer than 3 values in normal"),
+        (True, "fewer than 3 complete pairs"),
+    ]:
+        not_tested = call(bundle, "compare", **TUMOR_VS_NORMAL, paired=paired)["not_tested"]
+        assert not_tested["reason"][not_tested["gene_index"].index(0)] == reason
