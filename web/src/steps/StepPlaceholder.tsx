@@ -6,7 +6,7 @@ export function StepPlaceholder({ step }: { step: Step }) {
   return (
     <>
       <StepHeader step={step} />
-      <p className="max-w-3xl rounded-xl border border-dashed border-slate-300 bg-white p-6 text-slate-600">
+      <p className="max-w-3xl rounded-ctl border border-dashed border-line-strong p-5 text-ink-2">
         Coming soon. This step will show: {step.shows}.
       </p>
     </>

@@ -9,10 +9,10 @@ export function StartPage() {
   return (
     <>
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-12 sm:px-6 sm:py-20">
-        <h1 className="text-4xl font-semibold tracking-tight text-slate-900 sm:text-5xl">
+        <h1 className="font-serif text-[40px] leading-[1.08] font-semibold tracking-[-0.015em] text-ink sm:text-[52px]">
           GEO Analyzer
         </h1>
-        <p className="mt-4 max-w-2xl text-lg text-slate-600">
+        <p className="mt-4 max-w-[52ch] font-serif text-[19px] leading-relaxed text-ink-2">
           Analyze gene-expression data from NCBI GEO, step by step. Every calculation runs in
           Python, right in your browser.
         </p>
@@ -21,49 +21,43 @@ export function StartPage() {
           <li>
             <a
               href={DEMO_HREF}
-              className="group flex h-full flex-col rounded-xl border border-blue-200 bg-white p-6 shadow-sm transition hover:border-blue-600 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+              className="flex h-full flex-col rounded-ctl border-[1.5px] border-ink bg-white p-5 hover:bg-side focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             >
-              <span className="text-lg font-semibold text-slate-900">Try the demo</span>
-              <span className="mt-2 text-slate-600">
-                Lung tumors vs normal lung, {DEMO_ACCESSION}
-                {manifest && ` · ${manifest.n_samples.toLocaleString("en-US")} samples`}
+              <span className="text-lg font-semibold text-ink">Try the demo</span>
+              <span className="mt-1.5 text-ink-2">
+                Lung tumors vs normal lung ({DEMO_ACCESSION}
+                {manifest && `, ${manifest.n_samples.toLocaleString("en-US")} samples`})
               </span>
-              <span className="mt-auto pt-6 text-sm font-medium text-blue-700">
-                Open the demo{" "}
-                <span
-                  aria-hidden="true"
-                  className="inline-block transition group-hover:translate-x-0.5"
-                >
-                  →
-                </span>
+              <span className="mt-auto pt-5 text-sm font-semibold text-ink underline decoration-[1.5px] underline-offset-4">
+                Open the demo
               </span>
             </a>
           </li>
-          <ComingLaterTile
+          <ComingLater
             title="Load a GEO dataset"
             text="Type an accession; your browser downloads it from NCBI."
           />
-          <ComingLaterTile
+          <ComingLater
             title="Use your own file"
             text="An expression table plus a sample sheet. It never leaves your computer."
           />
         </ul>
       </main>
 
-      <footer className="border-t border-slate-200 px-4 py-6 text-center text-sm text-slate-600 sm:px-6">
+      <footer className="border-t border-line px-4 py-6 text-center text-[13px] text-ink-2 sm:px-6">
         An educational research tool, not for diagnosis.
       </footer>
     </>
   );
 }
 
-function ComingLaterTile({ title, text }: { title: string; text: string }) {
+function ComingLater({ title, text }: { title: string; text: string }) {
   return (
-    <li className="flex h-full flex-col rounded-xl border border-dashed border-slate-300 p-6">
-      <span className="text-lg font-semibold text-slate-700">{title}</span>
-      <span className="mt-2 text-slate-600">{text}</span>
-      <span className="mt-auto pt-6">
-        <span className="rounded-full bg-slate-200/70 px-2.5 py-1 text-xs font-medium text-slate-700">
+    <li className="flex h-full flex-col rounded-ctl border border-dashed border-line-strong p-5 text-ink-2">
+      <span className="text-lg font-semibold">{title}</span>
+      <span className="mt-1.5">{text}</span>
+      <span className="mt-auto pt-5">
+        <span className="rounded-ctl border border-line-strong px-1.5 py-0.5 text-xs">
           Coming later
         </span>
       </span>

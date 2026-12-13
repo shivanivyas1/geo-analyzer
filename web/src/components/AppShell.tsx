@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { type Route, toHash } from "../route";
 import { STEPS, stepById } from "../steps/steps";
 import { StepErrorBoundary } from "./StepErrorBoundary";
@@ -6,21 +6,29 @@ import { TopBar } from "./TopBar";
 
 type StepRoute = Extract<Route, { kind: "step" }>;
 
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-ink";
+
+/** Steps opened during this visit, as "accession/step". They get a check in the step list. */
+const seen = new Set<string>();
+
 /** The frame around every step: the top bar, the step list on the left, the step on the right.
  *  Below 768 px the step list folds behind a button. */
 export function AppShell({ route, children }: { route: StepRoute; children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const current = stepById(route.step);
+  useEffect(() => {
+    seen.add(`${route.accession}/${route.step}`);
+  }, [route.accession, route.step]);
 
   return (
     <>
       <TopBar accession={route.accession} />
       <div className="flex flex-1 flex-col md:flex-row">
-        <aside className="border-b border-slate-200 bg-white md:w-64 md:shrink-0 md:border-r md:border-b-0">
-          <div className="md:sticky md:top-14 md:max-h-[calc(100vh-3.5rem)] md:overflow-y-auto">
+        <aside className="border-b border-line bg-side md:w-[216px] md:shrink-0 md:border-r md:border-b-0">
+          <div className="md:sticky md:top-15 md:max-h-[calc(100vh-3.75rem)] md:overflow-y-auto">
             <button
               type="button"
-              className="flex w-full items-center justify-between px-4 py-3 text-left font-medium text-slate-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 md:hidden"
+              className={`flex w-full items-center justify-between px-4 py-3 text-left font-semibold text-ink focus-visible:-outline-offset-2 md:hidden ${FOCUS}`}
               aria-expanded={menuOpen}
               aria-controls="step-menu"
               onClick={() => setMenuOpen((open) => !open)}
@@ -29,7 +37,7 @@ export function AppShell({ route, children }: { route: StepRoute; children: Reac
               <svg
                 viewBox="0 0 20 20"
                 aria-hidden="true"
-                className={`size-5 text-slate-600 transition ${menuOpen ? "rotate-180" : ""}`}
+                className={`size-5 text-ink-2 motion-safe:transition ${menuOpen ? "rotate-180" : ""}`}
               >
                 <path
                   d="M5 8l5 5 5-5"
@@ -44,40 +52,44 @@ export function AppShell({ route, children }: { route: StepRoute; children: Reac
 
             <div
               id="step-menu"
-              className={`${menuOpen ? "block" : "hidden"} px-3 pb-4 md:block md:py-6`}
+              className={`${menuOpen ? "block" : "hidden"} px-3 pb-4 md:block md:pt-5 md:pb-6`}
             >
               <a
                 href="#/"
-                className="mb-4 inline-flex rounded-md px-3 py-1 text-sm text-slate-600 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-blue-600"
+                className={`mb-2.5 inline-block rounded-ctl px-2.5 py-1.5 text-[13px] text-ink-2 hover:text-ink ${FOCUS}`}
               >
-                ← Change dataset
+                Change dataset
               </a>
               <nav aria-label="Steps">
-                <ol className="space-y-1">
+                <ol className="grid gap-0.5">
                   {STEPS.map((step) => {
                     const isCurrent = step.id === route.step;
+                    const isDone = !isCurrent && seen.has(`${route.accession}/${step.id}`);
                     return (
                       <li key={step.id}>
                         <a
                           href={toHash({ kind: "step", accession: route.accession, step: step.id })}
                           aria-current={isCurrent ? "page" : undefined}
                           onClick={() => setMenuOpen(false)}
-                          className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-blue-600 ${
+                          className={`flex items-center gap-3 rounded-lg px-2.5 py-2 text-[15px] ${FOCUS} ${
                             isCurrent
-                              ? "bg-blue-50 text-blue-800"
-                              : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                              ? "font-[650] text-ink"
+                              : `font-medium hover:bg-white hover:text-ink ${isDone ? "text-ink" : "text-ink-2"}`
                           }`}
                         >
                           <span
-                            className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                            className={`grid size-6 shrink-0 place-items-center rounded-full border text-xs font-[650] ${
                               isCurrent
-                                ? "bg-blue-600 text-white"
-                                : "border border-slate-300 text-slate-600"
+                                ? "border-ink bg-ink text-white"
+                                : isDone
+                                  ? "border-transparent text-ink-2"
+                                  : "border-line-strong"
                             }`}
                           >
-                            {step.number}
-                          </span>{" "}
+                            {isDone ? <Check /> : step.number}
+                          </span>
                           {step.title}
+                          {isDone && <span className="sr-only"> (done)</span>}
                         </a>
                       </li>
                     );
@@ -88,7 +100,7 @@ export function AppShell({ route, children }: { route: StepRoute; children: Reac
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1 px-4 py-8 sm:px-8 md:py-10 lg:px-12">
+        <main className="min-w-0 flex-1 px-4 pt-6 pb-12 sm:px-8 md:px-9 md:pt-7">
           {/* Keyed by step, so moving to another step clears an error. */}
           <StepErrorBoundary key={route.step} step={current}>
             {children}
@@ -96,5 +108,20 @@ export function AppShell({ route, children }: { route: StepRoute; children: Reac
         </main>
       </div>
     </>
+  );
+}
+
+function Check() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" className="size-3.5">
+      <path
+        d="M3.5 8.5l3 3 6-7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }

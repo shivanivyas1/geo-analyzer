@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Alert } from "../components/Alert";
 import { StepHeader } from "../components/StepHeader";
 import { type Manifest, useManifest } from "../data/bundle";
 import { stepById } from "./steps";
@@ -11,17 +12,10 @@ export function DataStep({ accession }: { accession: string }) {
   return (
     <>
       <StepHeader step={stepById("data")} />
-      {error && (
-        <p
-          role="alert"
-          className="max-w-3xl rounded-xl border border-red-200 bg-red-50 p-4 text-red-800"
-        >
-          Couldn't load the dataset: {error}
-        </p>
-      )}
-      {!error && !manifest && <p className="text-slate-600">Loading the dataset…</p>}
+      {error && <Alert>Couldn't load the dataset: {error}</Alert>}
+      {!error && !manifest && <p className="text-ink-2">Loading the dataset…</p>}
       {manifest && <DatasetFacts manifest={manifest} />}
-      <p className="mt-8 max-w-3xl text-slate-600">
+      <p className="mt-8 max-w-3xl text-ink-2">
         Coming soon: the sample table (sort and filter), how probes were mapped to genes, and the
         validation checks.
       </p>
@@ -34,11 +28,11 @@ function DatasetFacts({ manifest }: { manifest: Manifest }) {
     .map(([tissue, count]) => `${number(count)} ${tissue}`)
     .join(", ");
   return (
-    <section className="max-w-3xl rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-      <h2 className="text-lg font-semibold text-slate-900">{manifest.title}</h2>
+    <section className="max-w-3xl">
+      <h2 className="font-serif text-xl leading-snug font-semibold text-ink">{manifest.title}</h2>
       <dl
         data-testid="dataset-summary"
-        className="mt-4 grid grid-cols-[6rem_1fr] gap-x-4 sm:grid-cols-[8rem_1fr] sm:gap-x-6 gap-y-3 text-sm sm:text-base"
+        className="mt-4 grid grid-cols-[6rem_1fr] gap-x-4 gap-y-2.5 border-t border-line pt-4 sm:grid-cols-[8rem_1fr] sm:gap-x-6"
       >
         <Fact label="Samples">
           {number(manifest.n_samples)} ({tissues})
@@ -71,8 +65,8 @@ function DatasetFacts({ manifest }: { manifest: Manifest }) {
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
-      <dt className="text-slate-600">{label}</dt>
-      <dd className="text-slate-900">{children}</dd>
+      <dt className="text-ink-2">{label}</dt>
+      <dd className="text-ink">{children}</dd>
     </>
   );
 }
@@ -83,7 +77,7 @@ function ExternalLink({ href, children }: { href: string; children: ReactNode })
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="rounded-sm font-medium text-blue-700 underline decoration-blue-300 underline-offset-2 hover:decoration-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+      className="rounded-sm font-semibold text-ink underline decoration-ink-3 underline-offset-[3px] hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
     >
       {children}
       <span aria-hidden="true"> ↗</span>

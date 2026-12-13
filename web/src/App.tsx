@@ -27,7 +27,7 @@ export function App() {
   }, [title]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen flex-col bg-white text-ink">
       {route.kind === "start" && (
         <>
           <TopBar />
@@ -52,7 +52,7 @@ function StepPage({ accession, step }: { accession: string; step: StepId }) {
         fallback={
           <>
             <StepHeader step={stepById("quality")} />
-            <p className="text-slate-600">Loading this step…</p>
+            <p className="text-ink-2">Loading this step…</p>
           </>
         }
       >

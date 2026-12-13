@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from "react";
 import type { Step } from "../steps/steps";
+import { Alert } from "./Alert";
 import { StepHeader } from "./StepHeader";
 
 type Props = { step: Step; children: ReactNode };
@@ -20,11 +21,8 @@ export class StepErrorBoundary extends Component<Props, State> {
     return (
       <>
         <StepHeader step={this.props.step} />
-        <div
-          role="alert"
-          className="max-w-3xl rounded-xl border border-red-200 bg-red-50 p-6 text-red-900"
-        >
-          <p className="font-medium">This step couldn't load.</p>
+        <Alert>
+          <p className="font-semibold">This step couldn't load.</p>
           <p className="mt-1">
             The site may have been updated since you opened it. Reloading the page gets the latest
             version.
@@ -32,11 +30,11 @@ export class StepErrorBoundary extends Component<Props, State> {
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="mt-4 rounded-lg bg-red-700 px-4 py-2 font-medium text-white hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+            className="mt-3 rounded-ctl border-[1.5px] border-ink bg-white px-3 py-1.5 text-sm font-semibold text-ink hover:bg-ink hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             Reload the page
           </button>
-        </div>
+        </Alert>
       </>
     );
   }

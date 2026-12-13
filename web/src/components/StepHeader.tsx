@@ -9,8 +9,8 @@ function focusAfterNavigation(heading: HTMLHeadingElement | null) {
 
 export function StepHeader({ step }: { step: Step }) {
   return (
-    <header className="mb-8">
-      <p className="text-sm font-medium text-blue-700">
+    <header className="mb-6">
+      <p className="text-[13px] text-ink-2">
         Step {step.number} of {STEPS.length}
       </p>
       {/* The key gives each step a new h1, so the ref runs again when the step changes. */}
@@ -18,11 +18,11 @@ export function StepHeader({ step }: { step: Step }) {
         key={step.id}
         ref={focusAfterNavigation}
         tabIndex={-1}
-        className="mt-1 text-3xl font-semibold tracking-tight text-slate-900 focus:outline-none"
+        className="mt-1 mb-1.5 font-serif text-[30px] leading-[1.12] font-semibold tracking-[-0.012em] text-ink focus:outline-none sm:text-[36px]"
       >
         {step.title}
       </h1>
-      <p className="mt-2 text-lg text-slate-600">{step.question}</p>
+      <p className="font-serif text-lg text-ink-2">{step.question}</p>
     </header>
   );
 }

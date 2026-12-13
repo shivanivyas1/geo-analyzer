@@ -72,4 +72,6 @@ GSE10072 is from Landi MT et al. (2008), *Gene expression signature of cigarette
 
 Pathway analysis uses the MSigDB Hallmark gene sets, version 2026.2.Hs (Liberzon et al. 2015, Cell Systems, PMID 26771021), under the [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) license. The file is in `data/genesets/`; the web app gets it converted to JSON. Copyright (c) 2004-2026 Broad Institute, Inc., Massachusetts Institute of Technology, and Regents of the University of California.
 
+The web app uses the fonts Source Serif 4 and Source Sans 3 by Adobe, under the SIL Open Font License 1.1. The files and the license are in `web/src/assets/fonts/`; the site serves them itself.
+
 This is an educational research project, not a clinical or diagnostic tool.
