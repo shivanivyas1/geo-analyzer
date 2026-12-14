@@ -2,10 +2,12 @@ import { type KeyboardEvent, useId, useMemo, useState } from "react";
 import { useJson } from "../data/results";
 import type { Genes } from "../data/types";
 import { useSettings } from "../route";
+import { loadGenePanel } from "./genePanelLoader";
 import { searchGenes } from "./searchGenes";
 
 /** The top bar's gene search: type a symbol, an Entrez ID or a word of a gene's name, then pick
- *  a match to open its panel. The gene list downloads the first time the box gets focus. */
+ *  a match to open its panel. The gene list, and the panel's code, download the first time the
+ *  box gets focus. */
 export function GeneSearch({ accession }: { accession: string }) {
   const [, change] = useSettings();
   const [wanted, setWanted] = useState(false);
@@ -83,7 +85,10 @@ export function GeneSearch({ accession }: { accession: string }) {
           autoComplete="off"
           spellCheck={false}
           value={query}
-          onFocus={() => setWanted(true)}
+          onFocus={() => {
+            setWanted(true);
+            loadGenePanel().catch(() => {});
+          }}
           onBlur={() => setOpen(false)}
           onChange={(event) => {
             setQuery(event.target.value);

@@ -172,7 +172,7 @@ test("the table searches and downloads", async ({ page }) => {
   const downloading = page.waitForEvent("download");
   await table.getByRole("button", { name: "Download all genes (CSV)" }).click();
   const download = await downloading;
-  expect(download.suggestedFilename()).toBe("GSE10072_tumor-vs-normal_genes.csv");
+  expect(download.suggestedFilename()).toBe("GSE10072_tumor-vs-normal_fdr0.05_2fold_genes.csv");
   const text = await readFile(await download.path(), "utf8");
   expect(text.startsWith("gene_id,gene_symbol,")).toBe(true);
   expect(text.trimEnd().split("\n")).toHaveLength(12503);
@@ -358,4 +358,25 @@ test("leaving out samples until a group is too small shows Python's message", as
   await expect(page.getByTestId("change-summary")).toContainText("12,502 tested genes", {
     timeout: 90_000,
   });
+});
+
+test("the volcano keeps its zoom when a cutoff changes, and a new comparison resets it", async ({
+  page,
+}) => {
+  await page.goto(COMPARE);
+  const volcano = page.getByTestId("volcano");
+  await expect(volcano).toHaveAttribute("data-zoom", "0-100;0-100");
+  const box = await volcano.boundingBox();
+  if (!box) throw new Error("The volcano has no box.");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -400);
+  await page.keyboard.up("Control");
+  await expect(volcano).not.toHaveAttribute("data-zoom", "0-100;0-100");
+  const zoomed = await volcano.getAttribute("data-zoom");
+  await page.getByTestId("fold-cutoff").selectOption({ label: "1.5-fold" });
+  await expect(page.getByTestId("change-summary")).toContainText("1,490");
+  await expect(volcano).toHaveAttribute("data-zoom", zoomed ?? "");
+  await page.getByLabel("Pairing").selectOption({ label: "paired by patient" });
+  await expect(page.getByTestId("volcano")).toHaveAttribute("data-zoom", "0-100;0-100");
 });

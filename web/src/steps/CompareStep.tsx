@@ -33,6 +33,7 @@ import {
   seriesMembers,
   volcanoOption,
 } from "./compareCharts";
+import { downloadName } from "./fileNames";
 import { stepById } from "./steps";
 
 type Change = (update: Partial<Settings>) => void;
@@ -266,6 +267,8 @@ function Results({
           data-testid="volcano"
           data-points={plotted}
           onItemClick={selectDot}
+          // New cutoffs keep the reader's zoom; another comparison starts unzoomed.
+          zoomKey={JSON.stringify(kwargs)}
         />
       </Figure>
 
@@ -276,6 +279,7 @@ function Results({
         result={result}
         genes={genes}
         classes={classes}
+        cutoffs={{ fdr: settings.fdr, fold: settings.fold }}
         onSelect={select}
       />
 
@@ -348,6 +352,7 @@ function ResultsTable({
   result,
   genes,
   classes,
+  cutoffs,
   onSelect,
 }: {
   accession: string;
@@ -356,6 +361,8 @@ function ResultsTable({
   result: CompareResult;
   genes: Genes;
   classes: Int8Array;
+  /** The cutoffs that sorted the genes, for the download's name. */
+  cutoffs: { fdr: number; fold: number };
   onSelect: (gene: number) => void;
 }) {
   const { group_a: groupA, group_b: groupB, paired } = kwargs;
@@ -417,7 +424,7 @@ function ResultsTable({
   };
   const download = () =>
     downloadText(
-      `${accession}_${slug}_genes.csv`,
+      downloadName(accession, "genes", { slug, out: kwargs.excluded.length, cutoffs }),
       resultsCsv(genes, result, classes, kwargs),
       "text/csv;charset=utf-8",
     );

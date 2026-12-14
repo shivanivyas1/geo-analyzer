@@ -52,6 +52,23 @@ test("the arrow keys move through the matches and Enter opens the highlighted on
   await expect(page.getByRole("dialog", { name: second, exact: true })).toBeVisible();
 });
 
+test("on the Data step the gene panel opens at once", async ({ page }) => {
+  await page.goto("./#/GSE10072/data");
+  await expect(page.getByTestId("dataset-summary")).toContainText("12,502");
+  // From here on every code file takes 1.5 s to arrive.
+  await page.route("**/assets/*.js", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    await route.continue();
+  });
+  const search = page.getByRole("combobox", { name: "Search genes" });
+  await search.focus();
+  await page.waitForTimeout(2_000);
+  await search.fill("TP53");
+  await expect(page.getByRole("option", { name: /^TP53\b/ })).toBeVisible();
+  await search.press("Enter");
+  await expect(page.getByRole("dialog", { name: "TP53" })).toBeVisible({ timeout: 800 });
+});
+
 test("a link to a gene that isn't in the dataset says so", async ({ page }) => {
   await page.goto("./#/GSE10072/compare?gene=999999");
   await expect(page.getByRole("dialog")).toContainText(

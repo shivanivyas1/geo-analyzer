@@ -27,6 +27,7 @@ import { useSettings } from "../route";
 import { log2Cutoff, type Settings } from "../settings";
 import { classify, comparisonLabel, countChanged, resultsCsv } from "./compare";
 import { volcanoOption } from "./compareCharts";
+import { downloadName } from "./fileNames";
 import { pathwaysCsv, setLabel } from "./pathways";
 import { methodsText, qualityCsv, samplesCsv, settingsJson, traitTestsCsv } from "./report";
 import { stepById } from "./steps";
@@ -120,8 +121,12 @@ function Report({ accession, manifest }: { accession: string; manifest: Manifest
     comparisonInBrowser,
     selfCheck: check.state === "passed" || check.state === "failed" ? check.state : null,
   });
-  const save = (file: string, text: string, type: string) =>
-    downloadText(`${accession}_${file}`, text, type);
+  const save = downloadText;
+  const shaped = {
+    slug,
+    out: kwargs.excluded.length,
+    cutoffs: { fdr: settings.fdr, fold: settings.fold },
+  };
   const csv = "text/csv;charset=utf-8";
 
   return (
@@ -146,17 +151,28 @@ function Report({ accession, manifest }: { accession: string; manifest: Manifest
         <DownloadButton
           label="Samples (CSV)"
           disabled={!samples.data}
-          onClick={() => samples.data && save("samples.csv", samplesCsv(samples.data), csv)}
+          onClick={() =>
+            samples.data && save(downloadName(accession, "samples"), samplesCsv(samples.data), csv)
+          }
         />
         <DownloadButton
           label="Quality (CSV)"
           disabled={!qc.data}
-          onClick={() => qc.data && save("quality.csv", qualityCsv(qc.data), csv)}
+          onClick={() =>
+            qc.data && save(downloadName(accession, "quality"), qualityCsv(qc.data), csv)
+          }
         />
         <DownloadButton
           label="Trait tests (CSV)"
           disabled={!pca.data}
-          onClick={() => pca.data && save("trait_tests.csv", traitTestsCsv(pca.data), csv)}
+          onClick={() =>
+            pca.data &&
+            save(
+              downloadName(accession, "trait_tests", { out: known.length }),
+              traitTestsCsv(pca.data),
+              csv,
+            )
+          }
         />
         <DownloadButton
           label="All genes (CSV)"
@@ -165,7 +181,11 @@ function Report({ accession, manifest }: { accession: string; manifest: Manifest
             result.data &&
             genes.data &&
             classes &&
-            save(`${slug}_genes.csv`, resultsCsv(genes.data, result.data, classes, kwargs), csv)
+            save(
+              downloadName(accession, "genes", shaped),
+              resultsCsv(genes.data, result.data, classes, kwargs),
+              csv,
+            )
           }
         />
         <DownloadButton
@@ -174,14 +194,18 @@ function Report({ accession, manifest }: { accession: string; manifest: Manifest
           onClick={() =>
             sets.data &&
             genes.data &&
-            save(`${slug}_gene_sets.csv`, pathwaysCsv(sets.data, genes.data), csv)
+            save(
+              downloadName(accession, "gene_sets", shaped),
+              pathwaysCsv(sets.data, genes.data),
+              csv,
+            )
           }
         />
         <DownloadButton
           label="Settings (JSON)"
           onClick={() =>
             save(
-              "settings.json",
+              downloadName(accession, "settings", shaped),
               settingsJson({
                 manifest,
                 comparison: { id: slug, kwargs },

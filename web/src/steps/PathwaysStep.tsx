@@ -17,6 +17,7 @@ import { toHash, useSettings } from "../route";
 import { type Direction, log2Cutoff, type Settings } from "../settings";
 import { useLast } from "../useLast";
 import { comparisonLabel } from "./compare";
+import { downloadName } from "./fileNames";
 import {
   pathwaysCsv,
   setGenes,
@@ -66,7 +67,8 @@ function GeneSets({ accession, manifest }: { accession: string; manifest: Manife
   const key = resolved
     ? `${accession}|${JSON.stringify(resolved.kwargs)}|${settings.fdr}|${settings.fold}`
     : "";
-  const current = resolved && sets.data ? { key, resolved, result: sets.data } : undefined;
+  const cutoffs = { fdr: settings.fdr, fold: settings.fold };
+  const current = resolved && sets.data ? { key, resolved, cutoffs, result: sets.data } : undefined;
   const shown = useLast(current, key);
   if (!hasStored) return <Alert>{accession} has no stored comparisons.</Alert>;
   // The samples matter only for a link that names groups or left-out samples.
@@ -88,6 +90,7 @@ function GeneSets({ accession, manifest }: { accession: string; manifest: Manife
       accession={accession}
       kwargs={view.resolved.kwargs}
       slug={view.resolved.slug}
+      cutoffs={view.cutoffs}
       result={view.result}
       genes={allGenes}
       direction={settings.direction}
@@ -171,6 +174,7 @@ function GeneSets({ accession, manifest }: { accession: string; manifest: Manife
 interface Shown {
   key: string;
   resolved: ResolvedComparison;
+  cutoffs: { fdr: number; fold: number };
   result: PathwaysResult;
 }
 
@@ -213,6 +217,7 @@ function Results({
   accession,
   kwargs,
   slug,
+  cutoffs,
   result,
   genes,
   direction,
@@ -222,6 +227,8 @@ function Results({
   kwargs: CompareKwargs;
   /** Names the comparison in the file name. */
   slug: string;
+  /** The cutoffs the changed genes were picked at, for the file name. */
+  cutoffs: { fdr: number; fold: number };
   result: PathwaysResult;
   genes: Genes;
   direction: Direction;
@@ -244,7 +251,7 @@ function Results({
     });
   const download = () =>
     downloadText(
-      `${accession}_${slug}_gene_sets.csv`,
+      downloadName(accession, "gene_sets", { slug, out: kwargs.excluded.length, cutoffs }),
       pathwaysCsv(result, genes),
       "text/csv;charset=utf-8",
     );

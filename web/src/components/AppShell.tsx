@@ -15,15 +15,17 @@ import { startSelfCheck } from "../python/selfCheck";
 import { type Route, toHash } from "../route";
 import { log2Cutoff, type Settings } from "../settings";
 import { STEPS, stepById } from "../steps/steps";
+import { loadGenePanel } from "./genePanelLoader";
 import { StepErrorBoundary } from "./StepErrorBoundary";
 import { TopBar } from "./TopBar";
 
 type StepRoute = Extract<Route, { kind: "step" }>;
 
-// The panel draws a chart, so it downloads with ECharts when a gene is first opened.
-const GenePanel = lazy(() =>
-  import("./GenePanel").then((module) => ({ default: module.GenePanel })),
-);
+// The panel draws a chart, so its code comes with ECharts, apart from the steps' code. It
+// starts loading a moment after a step opens (and when the gene search gets focus), so the
+// panel opens at once.
+const GenePanel = lazy(() => loadGenePanel().then((module) => ({ default: module.GenePanel })));
+const PRELOAD_MS = 1_000;
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-ink";
 
@@ -38,6 +40,11 @@ export function AppShell({ route, children }: { route: StepRoute; children: Reac
   useEffect(() => {
     seen.add(`${route.accession}/${route.step}`);
   }, [route.accession, route.step]);
+  useEffect(() => {
+    // A failed download shows when a panel opens, where the step's error boundary explains it.
+    const timer = window.setTimeout(() => loadGenePanel().catch(() => {}), PRELOAD_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
   usePrefetch(route);
   useStartSelfCheck(route.accession);
 

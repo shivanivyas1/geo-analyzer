@@ -24,13 +24,13 @@ test("each download holds its table", async ({ page }) => {
       "sample_id,min,q1,median,q3,max,median_correlation,flagged",
     ],
     ["Trait tests (CSV)", "GSE10072_trait_tests.csv", "trait,pc,test,statistic,p,fdr\ntissue,1,"],
-    ["All genes (CSV)", "GSE10072_tumor-vs-normal_genes.csv", "gene_id,gene_symbol,"],
+    ["All genes (CSV)", "GSE10072_tumor-vs-normal_fdr0.05_2fold_genes.csv", "gene_id,gene_symbol,"],
     [
       "Gene sets (CSV)",
-      "GSE10072_tumor-vs-normal_gene_sets.csv",
+      "GSE10072_tumor-vs-normal_fdr0.05_2fold_gene_sets.csv",
       "direction,gene_set,size,changed,",
     ],
-    ["Settings (JSON)", "GSE10072_settings.json", "{"],
+    ["Settings (JSON)", "GSE10072_tumor-vs-normal_fdr0.05_2fold_settings.json", "{"],
   ];
   for (const [button, filename, start] of downloads) {
     const downloading = page.waitForEvent("download");

@@ -37,7 +37,7 @@ test("the gene sets download as CSV", async ({ page }) => {
   const downloading = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download gene sets (CSV)" }).click();
   const download = await downloading;
-  expect(download.suggestedFilename()).toBe("GSE10072_tumor-vs-normal_gene_sets.csv");
+  expect(download.suggestedFilename()).toBe("GSE10072_tumor-vs-normal_fdr0.05_2fold_gene_sets.csv");
   const lines = (await readFile(await download.path(), "utf8")).trimEnd().split("\n");
   expect(lines[0]).toBe("direction,gene_set,size,changed,expected,fold_enrichment,p,fdr,genes");
   // 50 sets in each of the three directions.
