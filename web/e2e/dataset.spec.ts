@@ -39,6 +39,17 @@ test("the sample table filters and sorts", async ({ page }) => {
   await expect(age).toHaveAttribute("aria-sort", "descending");
 });
 
+test("the sample filter matches words from their start: male leaves out female", async ({
+  page,
+}) => {
+  await page.goto("./#/GSE10072/data");
+  const filter = page.getByLabel("Filter samples");
+  await filter.fill("male");
+  await expect(page.getByText("Showing 69 of 107 samples")).toBeVisible();
+  await filter.fill("IA");
+  await expect(page.getByText("Showing 12 of 107 samples")).toBeVisible();
+});
+
 test("the Data step shows how probes became genes", async ({ page }) => {
   await page.goto("./#/GSE10072/data");
   const probes = page.getByTestId("probe-table");

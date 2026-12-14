@@ -38,6 +38,14 @@ test("filterRows keeps rows that contain every word, ignoring case", () => {
   expect(filterRows(rows, "", same)).toEqual(rows);
 });
 
+test("filterRows matches each word from the start of a word, so male leaves out female", () => {
+  const rows = ["female tumor IIA", "male tumor IA", "male normal IIIA"];
+  expect(filterRows(rows, "male", same)).toEqual(["male tumor IA", "male normal IIIA"]);
+  expect(filterRows(rows, "IA", same)).toEqual(["male tumor IA"]);
+  expect(filterRows(rows, "tum", same)).toEqual(["female tumor IIA", "male tumor IA"]);
+  expect(filterRows(["Lung Tumor_GT00006 (left)"], "gt00006 (left", same)).toHaveLength(1);
+});
+
 describe("pageOf", () => {
   const rows = Array.from({ length: 60 }, (_, index) => index + 1);
   test("the last page holds the remaining rows", () => {

@@ -30,13 +30,18 @@ export function sortRows<T>(
     .map(({ row }) => row);
 }
 
-/** The rows whose text contains every word of the query, ignoring case. */
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** The rows that have, for every word of the query, a word that starts with it, ignoring case:
+ *  "male" finds male but not female, and "IA" finds stage IA but not IIA. A word starts the
+ *  text or follows a character that isn't a letter or digit, as in the gene search. */
 export function filterRows<T>(rows: readonly T[], query: string, text: (row: T) => string): T[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [...rows];
+  const starts = words.map((word) => new RegExp(`(^|[^a-z0-9])${escapeRegExp(word)}`));
   return rows.filter((row) => {
     const haystack = text(row).toLowerCase();
-    return words.every((word) => haystack.includes(word));
+    return starts.every((start) => start.test(haystack));
   });
 }
 
