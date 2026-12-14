@@ -225,7 +225,7 @@ Each milestone ends with all tests passing. From M2 on, the live site updates.
 | M2 ✓ | Skeleton: the React app in the chosen layout with empty steps; a minimal demo bundle (metadata and expression matrix) exported by the pipeline; the Pyodide worker loading in the background with the status badge; one real Python call on the GSE10072 matrix, shown on screen; deployed to GitHub Pages | Done 2026-12-12 |
 | M3 ✓ | Python analysis: quality, PCA, compare (Welch, paired, BH), pathways (ORA), the bundle export command, and the worker functions | Done 2026-12-13 |
 | M4 ✓ | The six steps on the demo: every plot and table, gene search, explanations, report download. The visual style (colors, fonts, light or dark) is chosen with the owner from mockups before the screens are built | Done 2026-12-13. Gzipped: app 517,162 bytes, data 7,451,473 bytes |
-| M5 ✓ | Recalculation in the browser: leave out samples; change the groups, subset or pairing; self-check | Done 2026-12-14. Gzipped: app 525,389 bytes, data 7,451,487 bytes |
+| M5 ✓ | Recalculation in the browser: leave out samples; change the groups, subset or pairing; self-check | Done 2026-12-14. Gzipped: app 525,618 bytes, data 7,451,487 bytes |
 | M6 | Moderated t, validated against limma, with a menu to choose the method | The section 7 criteria are met |
 | M7 | Load any GEO dataset by accession | Works on GSE10072, GSE32863 (Illumina) and GSE19804 (Affymetrix); clear messages for unsupported series |
 | M8 | Use your own file | Upload works; Playwright shows no network request carrying the file |
