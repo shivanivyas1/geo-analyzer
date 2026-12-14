@@ -51,13 +51,25 @@ test("after leaving out a sample, Compare is ready without waiting", async ({ pa
   // Quality needs no Python, but the later steps' results start at once.
   await expect(status).toHaveText("Python working…");
   await expect(status).toHaveText("✓ Browser matches pipeline", { timeout: 90_000 });
+  // From here on, any work for Python shows in the top bar as "Python working…". (Not a time
+  // limit: drawing Compare alone takes most of a second, and longer on a busy CI machine.)
+  await page.evaluate(() => {
+    const seen = { working: false };
+    Object.assign(window, { pythonSeen: seen });
+    new MutationObserver(() => {
+      const text = document.querySelector('[data-testid="python-status"]')?.textContent ?? "";
+      if (text.includes("working")) seen.working = true;
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
   await page
     .getByRole("navigation", { name: "Steps" })
     .getByRole("link", { name: /Compare groups/ })
     .click();
-  await expect(page.getByTestId("change-summary")).toContainText("549 of 12,502", {
-    timeout: 1_000,
-  });
+  await expect(page.getByTestId("change-summary")).toContainText("549 of 12,502");
+  const working = await page.evaluate(
+    () => (window as unknown as { pythonSeen: { working: boolean } }).pythonSeen.working,
+  );
+  expect(working, "Compare asked Python again").toBe(false);
 });
 
 test("any sample can be left out from the list below the table", async ({ page }) => {

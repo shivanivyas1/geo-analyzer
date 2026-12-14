@@ -82,6 +82,11 @@ test("once Python is ready, a gene's plot arrives within a second", async ({ pag
   // The first gene also loads the expression matrix into Python.
   await expect(plot).toHaveAttribute("data-values", "107", { timeout: 60_000 });
   await page.keyboard.press("Escape");
+  // Ready means idle. The self-check starts once Python has the data, which can be just after
+  // the first gene's plot, and a gene asked for meanwhile waits for it.
+  await expect(page.getByTestId("python-status")).toHaveText("✓ Browser matches pipeline", {
+    timeout: 90_000,
+  });
   const started = Date.now();
   await page.evaluate(() => {
     window.location.hash = "#/GSE10072/compare?gene=7157";
