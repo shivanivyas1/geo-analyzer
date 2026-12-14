@@ -48,8 +48,10 @@ test("the trait table fits a laptop screen and its legend fits a phone", async (
   expect((legend?.x ?? 0) + (legend?.width ?? Number.POSITIVE_INFINITY)).toBeLessThanOrEqual(390);
 });
 
-/** The page position of a dot of the sample map, read from its canvas: the first pixel in one
- *  of the tissue colors. */
+/** The page position of a point inside a dot of the sample map, read from its canvas. The dots
+ *  are 95% opaque, so a dot's own pixels have an alpha of about 242. Only where dots overlap can
+ *  it reach 255, and whether it does depends on the browser's rounding (Linux WebKit's never
+ *  does), so the search goes by a dot's own pixels. */
 async function aDot(page: Page): Promise<{ x: number; y: number }> {
   const plot = page.getByTestId("pca-scatter");
   await plot.evaluate((element) => element.scrollIntoView({ block: "center" }));
@@ -65,24 +67,38 @@ async function aDot(page: Page): Promise<{ x: number; y: number }> {
       const { width, height } = canvas;
       const pixels = context.getImageData(0, 0, width, height).data;
       const scale = width / canvas.getBoundingClientRect().width;
-      for (let i = 0; i < pixels.length; i += 4) {
-        const match = colors.some(
-          ([r, g, b]) =>
-            pixels[i + 3] === 255 &&
-            Math.abs(pixels[i] - r) < 3 &&
-            Math.abs(pixels[i + 1] - g) < 3 &&
-            Math.abs(pixels[i + 2] - b) < 3,
+      const inDot = (x: number, y: number) => {
+        if (x < 0 || y < 0 || x >= width || y >= height) return false;
+        const i = (y * width + x) * 4;
+        return (
+          pixels[i + 3] >= 230 &&
+          colors.some(
+            ([r, g, b]) =>
+              Math.abs(pixels[i] - r) < 3 &&
+              Math.abs(pixels[i + 1] - g) < 3 &&
+              Math.abs(pixels[i + 2] - b) < 3,
+          )
         );
-        if (match) {
-          const p = i / 4;
-          return { x: (p % width) / scale, y: Math.floor(p / width) / scale };
+      };
+      // A point with the dot's color 2 px away on every side, so a click there hits the dot.
+      const d = Math.round(2 * scale);
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          if (
+            inDot(x, y) &&
+            inDot(x - d, y) &&
+            inDot(x + d, y) &&
+            inDot(x, y - d) &&
+            inDot(x, y + d)
+          )
+            return { x: x / scale, y: y / scale };
         }
       }
     }
     return null;
   });
   if (!box || !dot) throw new Error("no dot found");
-  return { x: box.x + dot.x + 1, y: box.y + dot.y + 2 };
+  return { x: box.x + dot.x, y: box.y + dot.y };
 }
 
 test("selecting a dot shows the sample and can leave it out", async ({ page }) => {
