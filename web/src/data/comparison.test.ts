@@ -93,6 +93,28 @@ describe("resolveComparison", () => {
     );
   });
 
+  test("pairing groups that fewer than 3 patients have samples in falls back with a note", () => {
+    const resolved = resolveComparison(M, settings({ groups: { ...SEX, paired: true } }), S);
+    expect(resolved?.stored?.id).toBe("tumor-vs-normal");
+    expect(resolved?.note).toBe(
+      `This link pairs samples by patient, but fewer than 3 patients have a sample in both male and female${DEFAULT_NOTE}`,
+    );
+  });
+
+  test("pairs that only a subset or left-out samples thin out are left to Python's message", () => {
+    // p1-p3 pair tumor with normal; among women only p1 does.
+    const groups: Groups = {
+      trait: "tissue",
+      groupA: "normal",
+      groupB: "tumor",
+      subset: { trait: "sex", value: "female" },
+      paired: true,
+    };
+    const resolved = resolveComparison(M, settings({ groups }), S);
+    expect(resolved?.note).toBeNull();
+    expect(resolved?.kwargs).toMatchObject({ paired: true, subset: { sex: "female" } });
+  });
+
   test("unknown left-out samples are left out of the arguments", () => {
     const resolved = resolveComparison(M, settings({ out: ["GSM999", "s1"] }), S);
     expect(resolved?.kwargs.excluded).toEqual(["s1"]);

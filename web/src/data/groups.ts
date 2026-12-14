@@ -51,6 +51,24 @@ export function levelCounts(
   return counts;
 }
 
+/** The groups after the reader picks `value` for one side. Picking the other side's group
+ *  swaps the two. Pairing stays on only while at least 3 patients have a sample in both
+ *  groups, so the menus never ask for pairs that don't exist. */
+export function pickGroup(
+  samples: Samples,
+  groups: Groups,
+  side: "groupA" | "groupB",
+  value: string,
+): Groups {
+  const other = side === "groupA" ? "groupB" : "groupA";
+  const next =
+    value === groups[other]
+      ? { ...groups, [side]: value, [other]: groups[side] }
+      : { ...groups, [side]: value };
+  const pairs = sharedPatients(samples, next.trait, next.groupA, next.groupB, () => true);
+  return next.paired && pairs < 3 ? { ...next, paired: false } : next;
+}
+
 /** How many patients have a kept sample in each of the two groups. Pairing needs 3. */
 export function sharedPatients(
   samples: Samples,

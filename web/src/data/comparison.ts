@@ -1,7 +1,7 @@
 import { listText } from "../format";
 import type { Groups, Settings } from "../settings";
 import type { CompareKwargs, Manifest } from "./bundle";
-import { groupTraits, traitLevels } from "./groups";
+import { groupTraits, sharedPatients, traitLevels } from "./groups";
 import { type Comparison, comparisons, pickComparison } from "./results";
 import type { Samples } from "./types";
 
@@ -60,6 +60,10 @@ function groupsProblem(manifest: Manifest, samples: Samples, groups: Groups): st
     return `This link's comparison keeps only some ${trait} samples while comparing by ${trait}`;
   if (subset && !traitLevels(samples, subset.trait).includes(subset.value))
     return `This link's comparison keeps only ${subset.trait} "${subset.value}" samples, and there are none`;
+  // The menus offer pairing only where patients pair, but a link can ask for it anywhere. When
+  // only a subset or left-out samples thin the pairs out, Python's message says so instead.
+  if (groups.paired && sharedPatients(samples, trait, groupA, groupB, () => true) < 3)
+    return `This link pairs samples by patient, but fewer than 3 patients have a sample in both ${groupB} and ${groupA}`;
   return null;
 }
 

@@ -6,7 +6,14 @@ import {
   linkSettings,
   type ResolvedComparison,
 } from "../data/comparison";
-import { groupTraits, keptRows, levelCounts, sharedPatients, traitLevels } from "../data/groups";
+import {
+  groupTraits,
+  keptRows,
+  levelCounts,
+  pickGroup,
+  sharedPatients,
+  traitLevels,
+} from "../data/groups";
 import type { Samples } from "../data/types";
 import type { Groups, Settings } from "../settings";
 
@@ -56,15 +63,8 @@ export function ComparisonPicker({
   const canPair = paired || sharedPatients(samples, trait, groupA, groupB, kept) >= 3;
 
   const choose = (next: Groups) => change(linkSettings(manifest, next));
-  /** Picking the other side's group swaps the two. */
-  const pick = (side: "groupA" | "groupB", value: string) => {
-    const other = side === "groupA" ? "groupB" : "groupA";
-    choose(
-      value === groups[other]
-        ? { ...groups, [side]: value, [other]: groups[side] }
-        : { ...groups, [side]: value },
-    );
-  };
+  const pick = (side: "groupA" | "groupB", value: string) =>
+    choose(pickGroup(samples, groups, side, value));
   const pickSubset = (value: string) => {
     const colon = value.indexOf(":");
     choose({
