@@ -61,7 +61,6 @@
 
 | File | Responsibility |
 |---|---|
-| `src/geo_analyzer/bundle.py` | `Bundle.results`: the stored result files, as read |
 | `src/geo_analyzer/analyses.py` | `self_check`; uses `stats.row_summaries` |
 | `src/geo_analyzer/stats.py` | `_summaries` renamed `row_summaries` |
 | `src/geo_analyzer/export.py` | manifest `gene_sets.min_size` / `max_size` |
@@ -84,13 +83,12 @@
 ### Task 1: Python — self-check, gene-set size window, one summary helper
 
 **Files:**
-- Modify: `src/geo_analyzer/bundle.py`, `src/geo_analyzer/analyses.py`, `src/geo_analyzer/stats.py`, `src/geo_analyzer/export.py`
+- Modify: `src/geo_analyzer/analyses.py`, `src/geo_analyzer/stats.py`, `src/geo_analyzer/export.py`
 - Test: `tests/test_analyses.py`, `tests/test_export.py`
 
 **Interfaces:**
 - Produces:
-  - `Bundle.results: dict[str, bytes]`: every manifest result file, by name (default `{}`);
-  - `analyses.self_check(bundle) -> {"comparison": str, "genes": int, "differences": list[str]}`, registered in `FUNCTIONS` as `"self_check"`;
+  - `analyses.self_check(bundle, stored) -> {"comparison": str, "genes": int, "differences": list[str]}`, registered in `FUNCTIONS` as `"self_check"`; `stored` is the default comparison's stored result, as parsed JSON;
   - manifest `gene_sets.min_size` = `GENE_SET_MIN`, `gene_sets.max_size` = `GENE_SET_MAX`;
   - `stats.row_summaries(matrix) -> (n, mean, var)`.
 
@@ -98,27 +96,34 @@
 
 ```python
 # tests/test_analyses.py
-def _read(folder):
-    return read_bundle({p.name: p.read_bytes() for p in folder.iterdir() if p.is_file()})
+def _bundle_and_files(folder):
+    files = {path.name: path.read_bytes() for path in folder.iterdir() if path.is_file()}
+    return read_bundle(files), files
+
 
 def test_self_check_finds_no_differences_in_a_fresh_bundle(mini_bundle_dir):
-    bundle = _read(mini_bundle_dir)
-    check = json.loads(run(bundle, "self_check"))
-    assert check == {
-        "comparison": bundle.manifest["default_comparison"],
+    bundle, files = _bundle_and_files(mini_bundle_dir)
+    stored = json.loads(files["compare.tumor-vs-normal.json"])
+    assert call(bundle, "self_check", stored=stored) == {
+        "comparison": "tumor-vs-normal",
         "genes": bundle.manifest["n_genes"],
         "differences": [],
     }
 
+
 def test_self_check_lists_a_stored_value_that_differs(mini_bundle_dir):
-    bundle = _read(mini_bundle_dir)
-    record = next(r for r in bundle.manifest["results"]
-                  if r["function"] == "compare" and r["id"] == bundle.manifest["default_comparison"])
-    stored = json.loads(bundle.results[record["file"]])
-    stored["log2fc"][0] += 0.5
-    tampered = dataclasses.replace(bundle, results={**bundle.results, record["file"]: json.dumps(stored).encode()})
-    differences = json.loads(run(tampered, "self_check"))["differences"]
-    assert differences and differences[0].startswith("log2fc[0]:")
+    bundle, files = _bundle_and_files(mini_bundle_dir)
+    stored = json.loads(files["compare.tumor-vs-normal.json"])
+    first = next(i for i, value in enumerate(stored["log2fc"]) if value is not None)
+    stored["log2fc"][first] += 0.5
+    differences = call(bundle, "self_check", stored=stored)["differences"]
+    assert differences[0].startswith(f"log2fc[{first}]: ")
+
+
+def test_self_check_needs_a_stored_default_comparison(toy_bundle):
+    with pytest.raises(ValueError, match="No stored default comparison to check."):
+        call(toy_bundle, "self_check", stored={})
+
 
 # tests/test_export.py
 def test_the_manifest_records_the_gene_set_size_window(mini_bundle_dir):
@@ -127,12 +132,11 @@ def test_the_manifest_records_the_gene_set_size_window(mini_bundle_dir):
     assert manifest["gene_sets"]["max_size"] == GENE_SET_MAX
 ```
 
-If the mini fixture's first `log2fc` is `None`, tamper the first non-null index, and assert on that path.
+Ruling (Task 1): `self_check` takes the stored default comparison as `stored`, passed in by the page, instead of `Bundle.results`. The worker downloads only the inputs (a test pins this), and adding the 1.9 MB stored file would slow Python's start, which is at 9.1 s of its 10 s budget.
 
-- [ ] **Step 2: Run them and see them fail.** `source .venv/bin/activate && pytest -q tests/test_analyses.py tests/test_export.py -k "self_check or size_window"`. Expected: `Unknown function: self_check`, a missing `results` attribute, and `KeyError: 'min_size'`.
+- [ ] **Step 2: Run them and see them fail.** `source .venv/bin/activate && pytest -q tests/test_analyses.py tests/test_export.py -k "self_check or size_window"`. Expected: `Unknown function: self_check` and `KeyError: 'min_size'`.
 - [ ] **Step 3: Implement.**
-  - `read_bundle` fills `results` from `manifest["results"][*]["file"]`.
-  - `self_check` finds the default comparison's record, then runs `run(bundle, "compare", record["kwargs"])`. It compares that with `bundle.results[file].decode()` through `agreement.differences`. With no such record it raises `ValueError("No stored default comparison to check.")`.
+  - `self_check` finds the default comparison's record, then runs `run(bundle, "compare", record["kwargs"])`. It compares that with `json.dumps(stored)` through `agreement.differences`. With no such record it raises `ValueError("No stored default comparison to check.")`.
   - Rename `stats._summaries` to `row_summaries` and update its callers. `analyses` drops `_row_mean_sd` and takes `mean` from `row_summaries` (sd = sqrt(var)).
   - The export adds the two size keys.
 - [ ] **Step 4: Run the tests and see them pass.** Then run the whole Python suite: `pytest -q && ruff check . && ruff format --check .`. Expected: all pass.
@@ -339,7 +343,7 @@ export function useLast<T>(value: T | undefined): T | undefined;
 - Test: `web/src/python/selfCheck.test.ts`, `web/src/steps/report.test.ts`, `web/e2e/python.spec.ts`
 
 **Interfaces:**
-- Consumes: `"self_check"` (Task 1); `pythonResults` (Task 4).
+- Consumes: `"self_check"` with `stored` (Task 1); `python` (the client).
 - Produces:
 
 ```ts
@@ -369,7 +373,7 @@ export function statusText(state: PythonState, check: SelfCheck): { text: string
   - Update the existing python.spec expectations of `"Python ready"` on step pages to this text.
 - [ ] **Step 2: Run** the Vitest files and the one e2e test (build first). Expected: FAIL.
 - [ ] **Step 3: Implement.**
-  - `startSelfCheck` sets `running`, awaits `pythonResults.get(accession, "self_check", {})`, and stores `passed`, `failed` or `error` in a module store read through `useSyncExternalStore`.
+  - `startSelfCheck` sets `running`, loads the default comparison's stored file (the page's JSON loader, so it's fetched once), then calls `python.loadBundle(accession)` and `python.call("self_check", { stored })` directly, not through the answer cache, whose keys are the arguments. It stores `passed`, `failed` or `error` in a module store read through `useSyncExternalStore`.
   - AppShell calls it in an effect on `route.accession`.
   - `PythonStatus` uses `statusText`. The dot is `bg-ok` when passed and the ring when failed.
   - ReportStep passes `selfCheck` only when `browserPython` is set.

@@ -7,6 +7,7 @@ import pytest
 
 from geo_analyzer.analyses import run
 from geo_analyzer.bundle import read_bundle
+from geo_analyzer.config import GENE_SET_MAX, GENE_SET_MIN
 from geo_analyzer.export import columns, export_bundle
 
 
@@ -132,3 +133,9 @@ def test_missing_values_become_null():
 def test_export_without_prepared_data_says_what_to_run(tmp_path):
     with pytest.raises(FileNotFoundError, match="prepare GSE10072"):
         export_bundle(tmp_path / "processed" / "GSE10072", tmp_path / "bundle")
+
+
+def test_the_manifest_records_the_gene_set_size_window(mini_bundle_dir):
+    manifest = json.loads((mini_bundle_dir / "manifest.json").read_text())
+    assert manifest["gene_sets"]["min_size"] == GENE_SET_MIN
+    assert manifest["gene_sets"]["max_size"] == GENE_SET_MAX

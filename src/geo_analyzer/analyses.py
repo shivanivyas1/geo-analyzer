@@ -17,6 +17,7 @@ import numpy as np
 import scipy
 
 from geo_analyzer import __version__
+from geo_analyzer.agreement import differences
 from geo_analyzer.bundle import Bundle
 from geo_analyzer.config import (
     DEFAULT_FDR,
@@ -35,7 +36,7 @@ from geo_analyzer.qc import (
     sample_quartiles,
 )
 from geo_analyzer.selection import comparison_groups, included_samples
-from geo_analyzer.stats import TwoGroupTest, bh_fdr, paired_t, welch_t
+from geo_analyzer.stats import TwoGroupTest, bh_fdr, paired_t, row_summaries, welch_t
 
 
 def run(bundle: Bundle, name: str, kwargs: Mapping[str, object] | None = None) -> str:
@@ -108,7 +109,7 @@ def compare(
         "n_a": [int(n) for n in test.n_a],
         "n_b": [int(n) for n in test.n_b],
         "tested": int(tested.sum()),
-        "mean_all": _floats(_row_mean_sd(values)[0]),
+        "mean_all": _floats(row_summaries(values)[1]),
         "p_histogram": {"edges": _floats(edges), "counts": [int(c) for c in counts]},
         "top_genes": _top_genes(values, test),
         "not_tested": _not_tested(test, group_a, group_b, paired),
@@ -180,6 +181,29 @@ def versions(bundle: Bundle) -> dict:
     }
 
 
+def self_check(bundle: Bundle, stored: Mapping[str, object]) -> dict:
+    """Recompute the dataset's default comparison and list where it differs from ``stored``,
+    the result the pipeline stored for it. It is the check CI runs: every value, relative
+    tolerance 1e-6. The page passes ``stored`` in, so Python's own download stays the inputs."""
+    record = next(
+        (
+            result
+            for result in bundle.manifest.get("results", [])
+            if result["function"] == "compare"
+            and result.get("id") == bundle.manifest.get("default_comparison")
+        ),
+        None,
+    )
+    if record is None:
+        raise ValueError("No stored default comparison to check.")
+    live = run(bundle, "compare", record["kwargs"])
+    return {
+        "comparison": record["id"],
+        "genes": bundle.manifest["n_genes"],
+        "differences": differences(live, json.dumps(stored)),
+    }
+
+
 FUNCTIONS: dict[str, Callable[..., dict]] = {
     "sample_quartiles": _sample_quartiles,
     "qc": qc,
@@ -188,6 +212,7 @@ FUNCTIONS: dict[str, Callable[..., dict]] = {
     "pathways": pathways,
     "gene": gene,
     "versions": versions,
+    "self_check": self_check,
 }
 
 
@@ -207,18 +232,6 @@ def _two_groups(
     return a, b, test
 
 
-def _row_mean_sd(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Each row's mean and standard deviation (n - 1) over the values present; NaN when a
-    row has too few values, without a warning."""
-    present = ~np.isnan(values)
-    n = present.sum(axis=1)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        mean = np.where(present, values, 0.0).sum(axis=1) / n
-        deviations = np.where(present, values - mean[:, None], 0.0)
-        sd = np.sqrt((deviations**2).sum(axis=1) / (n - 1))
-    return mean, sd
-
-
 def _top_genes(values: np.ndarray, test: TwoGroupTest) -> dict:
     """The heatmap: the HEATMAP_GENES tested genes with the smallest p-values (a tie goes to
     the earlier gene), those higher in group B first, each part by p-value. Each row is
@@ -227,7 +240,8 @@ def _top_genes(values: np.ndarray, test: TwoGroupTest) -> dict:
     smallest = tested[np.argsort(test.p[tested], kind="stable")][:HEATMAP_GENES]
     higher_in_b = test.log2fc[smallest] > 0
     rows = np.concatenate([smallest[higher_in_b], smallest[~higher_in_b]])
-    mean, sd = _row_mean_sd(values[rows])
+    _, mean, var = row_summaries(values[rows])
+    sd = np.sqrt(var)
     with np.errstate(divide="ignore", invalid="ignore"):
         z = (values[rows] - mean[:, None]) / sd[:, None]
     return {"gene_index": [int(i) for i in rows], "z": [_floats(row) for row in z]}

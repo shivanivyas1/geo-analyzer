@@ -7,6 +7,7 @@ from scipy import stats as scipy_stats
 
 from geo_analyzer import analyses
 from geo_analyzer.analyses import run
+from geo_analyzer.bundle import read_bundle
 from geo_analyzer.stats import bh_fdr
 
 TUMOR_VS_NORMAL = {"trait": "tissue", "group_a": "normal", "group_b": "tumor"}
@@ -198,3 +199,32 @@ def test_gene_leaves_missing_values_out_of_the_quartiles(toy_bundle):
 def test_an_unknown_gene_is_refused(toy_bundle):
     with pytest.raises(ValueError, match="No gene with Entrez ID 999 in this dataset."):
         run(toy_bundle, "gene", {"gene_id": "999", "comparison": TUMOR_VS_NORMAL})
+
+
+def _bundle_and_files(folder):
+    files = {path.name: path.read_bytes() for path in folder.iterdir() if path.is_file()}
+    return read_bundle(files), files
+
+
+def test_self_check_finds_no_differences_in_a_fresh_bundle(mini_bundle_dir):
+    bundle, files = _bundle_and_files(mini_bundle_dir)
+    stored = json.loads(files["compare.tumor-vs-normal.json"])
+    assert call(bundle, "self_check", stored=stored) == {
+        "comparison": "tumor-vs-normal",
+        "genes": bundle.manifest["n_genes"],
+        "differences": [],
+    }
+
+
+def test_self_check_lists_a_stored_value_that_differs(mini_bundle_dir):
+    bundle, files = _bundle_and_files(mini_bundle_dir)
+    stored = json.loads(files["compare.tumor-vs-normal.json"])
+    first = next(i for i, value in enumerate(stored["log2fc"]) if value is not None)
+    stored["log2fc"][first] += 0.5
+    differences = call(bundle, "self_check", stored=stored)["differences"]
+    assert differences[0].startswith(f"log2fc[{first}]: ")
+
+
+def test_self_check_needs_a_stored_default_comparison(toy_bundle):
+    with pytest.raises(ValueError, match="No stored default comparison to check."):
+        call(toy_bundle, "self_check", stored={})

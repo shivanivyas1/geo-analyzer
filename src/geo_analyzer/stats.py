@@ -36,8 +36,8 @@ def welch_t(a: np.ndarray, b: np.ndarray, min_n: int = MIN_SAMPLES_PER_GROUP) ->
     a, b = _matrix(a), _matrix(b)
     if a.shape[0] != b.shape[0]:
         raise ValueError("Both groups need the same genes (rows).")
-    n_a, mean_a, var_a = _summaries(a)
-    n_b, mean_b, var_b = _summaries(b)
+    n_a, mean_a, var_a = row_summaries(a)
+    n_b, mean_b, var_b = row_summaries(b)
     with np.errstate(divide="ignore", invalid="ignore"):
         se2_a, se2_b = var_a / n_a, var_b / n_b
         se2 = se2_a + se2_b
@@ -65,14 +65,14 @@ def paired_t(a: np.ndarray, b: np.ndarray, min_n: int = MIN_SAMPLES_PER_GROUP) -
     if a.shape != b.shape:
         raise ValueError("Paired groups need one sample per patient in each group.")
     both = ~np.isnan(a) & ~np.isnan(b)
-    n, mean_d, var_d = _summaries(np.where(both, b - a, np.nan))
+    n, mean_d, var_d = row_summaries(np.where(both, b - a, np.nan))
     with np.errstate(divide="ignore", invalid="ignore"):
         t = mean_d / np.sqrt(var_d / n)
     tested = (n >= min_n) & (var_d > 0)
     return TwoGroupTest(
         log2fc=mean_d,
-        mean_a=_summaries(np.where(both, a, np.nan))[1],
-        mean_b=_summaries(np.where(both, b, np.nan))[1],
+        mean_a=row_summaries(np.where(both, a, np.nan))[1],
+        mean_b=row_summaries(np.where(both, b, np.nan))[1],
         t=np.where(tested, t, np.nan),
         p=_two_sided_p(t, n - 1, tested),
         n_a=n,
@@ -107,7 +107,7 @@ def _matrix(values: np.ndarray) -> np.ndarray:
     return matrix
 
 
-def _summaries(matrix: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def row_summaries(matrix: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Per gene: the number of values, their mean and their variance (ddof=1), ignoring NaN.
     Too few values give NaN instead of a warning."""
     present = ~np.isnan(matrix)

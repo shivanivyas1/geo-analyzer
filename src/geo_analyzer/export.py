@@ -38,6 +38,8 @@ from geo_analyzer.config import (
     DATASET_CITATIONS,
     DEFAULT_FDR,
     DEFAULT_LOG2FC,
+    GENE_SET_MAX,
+    GENE_SET_MIN,
     HALLMARK,
     HALLMARK_GMT,
     PRECOMPUTED_COMPARISONS,
@@ -124,7 +126,12 @@ def export_bundle(
             "columns": "samples",
         },
         "traits": [trait for trait in TRAITS if trait in metadata.columns],
-        "gene_sets": {**HALLMARK, "file": GENE_SETS_FILE},
+        "gene_sets": {
+            **HALLMARK,
+            "file": GENE_SETS_FILE,
+            "min_size": GENE_SET_MIN,
+            "max_size": GENE_SET_MAX,
+        },
         "files": {
             name: {"bytes": len(data), "sha256": sha256_hex(data)}
             for name, data in contents.items()
