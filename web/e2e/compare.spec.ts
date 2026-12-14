@@ -67,10 +67,101 @@ test("a cutoff change responds within 100 ms", async ({ page }, testInfo) => {
 
 test("switching to the paired comparison", async ({ page }) => {
   await page.goto(COMPARE);
-  await page
-    .getByTestId("comparison-select")
-    .selectOption({ label: "tissue: tumor vs normal, paired by patient" });
+  await page.getByLabel("Pairing").selectOption({ label: "paired by patient" });
   await expect(page.getByTestId("change-summary")).toContainText("535");
+  await expect(page).toHaveURL(/compare\?c=tumor-vs-normal-paired$/);
+});
+
+test("the group menus count the samples in each group", async ({ page }) => {
+  await page.goto(COMPARE);
+  await expect(page.getByLabel("Group B")).toContainText("tumor (58)");
+  await expect(page.getByLabel("Group A")).toContainText("normal (49)");
+});
+
+test("picking smoking shows the stored current-vs-never comparison at once", async ({ page }) => {
+  await page.goto(COMPARE);
+  await page.getByLabel("Trait").selectOption("smoking");
+  await expect(page.getByTestId("change-summary")).toContainText("29 of 12,502");
+  await expect(page).toHaveURL(/compare\?c=current-vs-never-tumors$/);
+  await expect(page.getByLabel("Samples", { exact: true })).toHaveValue("tissue:tumor");
+});
+
+test("comparing male with female is calculated by Python", async ({ page }) => {
+  await page.goto(COMPARE);
+  await page.getByLabel("Trait").selectOption("sex");
+  await expect(page).toHaveURL(/trait=sex&b=male&a=female$/);
+  await expect(page.getByText(/Python is recalculating sex: male vs female/)).toBeVisible();
+  await expect(page.getByTestId("change-summary")).toContainText("6 of 12,502", {
+    timeout: 90_000,
+  });
+});
+
+test("a link to a comparison of one's own opens it", async ({ page }) => {
+  await page.goto(`${COMPARE}?trait=sex&b=male&a=female&within=tissue%3Atumor`);
+  await expect(page.getByLabel("Samples", { exact: true })).toHaveValue("tissue:tumor");
+  await expect(page.getByTestId("change-summary")).toContainText("5 of 12,502", {
+    timeout: 90_000,
+  });
+});
+
+test("pairing is offered only where patients gave both samples", async ({ page }) => {
+  await page.goto(COMPARE);
+  await expect(page.getByLabel("Pairing")).toBeVisible();
+  await page.getByLabel("Trait").selectOption("sex");
+  await expect(page.getByLabel("Pairing")).toHaveCount(0);
+});
+
+test("picking the same group twice swaps the groups", async ({ page }) => {
+  await page.goto(COMPARE);
+  await page.getByLabel("Group B").selectOption("normal");
+  await expect(page).toHaveURL(/trait=tissue&b=normal&a=tumor$/);
+  await expect(page.getByLabel("Group A")).toHaveValue("tumor");
+});
+
+test("a link with an unknown group shows the default comparison and says why", async ({ page }) => {
+  await page.goto(`${COMPARE}?trait=smoking&b=sometimes&a=never`);
+  await expect(page.getByTestId("comparison-note")).toContainText(
+    `This link's comparison has no smoking group "sometimes", so the default comparison is shown.`,
+  );
+  await expect(page.getByTestId("change-summary")).toContainText("559 of 12,502");
+});
+
+test("fast changes end on the last choice", async ({ page }) => {
+  await page.goto(COMPARE);
+  await page.getByLabel("Trait").selectOption("sex");
+  await page.getByLabel("Trait").selectOption("stage");
+  await expect(page).toHaveURL(/trait=stage&b=IB&a=IA$/);
+  await expect(page.getByTestId("change-summary")).toContainText("None of the", {
+    timeout: 90_000,
+  });
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId("change-summary")).toContainText("None of the");
+});
+
+test("without Python, a comparison that isn't stored offers the stored ones", async ({
+  page,
+  context,
+}) => {
+  await context.route("https://cdn.jsdelivr.net/**", (route) => route.abort());
+  await page.goto(`${COMPARE}?trait=sex&b=male&a=female`);
+  await expect(page.getByRole("alert")).toContainText("Python couldn't load", {
+    timeout: 30_000,
+  });
+  await page.getByRole("button", { name: "tissue: tumor vs normal", exact: true }).click();
+  await expect(page.getByTestId("change-summary")).toContainText("559 of 12,502");
+});
+
+test("once Python is ready, a recalculation takes at most 3 s", async ({ page }, testInfo) => {
+  await page.goto(COMPARE);
+  await expect(page.getByTestId("python-status")).toHaveText("✓ Browser matches pipeline", {
+    timeout: 90_000,
+  });
+  const started = Date.now();
+  await page.getByLabel("Trait").selectOption("sex");
+  await expect(page.getByTestId("change-summary")).toContainText("6 of 12,502");
+  const ms = Date.now() - started;
+  testInfo.annotations.push({ type: "recalc-ms", description: String(ms) });
+  expect(ms).toBeLessThan(3000);
 });
 
 test("the table searches and downloads", async ({ page }) => {

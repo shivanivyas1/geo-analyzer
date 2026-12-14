@@ -1,4 +1,4 @@
-import { useDeferredValue, useId, useMemo, useState } from "react";
+import { type ReactNode, useDeferredValue, useId, useMemo, useState } from "react";
 import { Alert } from "../components/Alert";
 import { CHANGE_COLORS, ChangeLegend, Dot } from "../components/ChangeLegend";
 import { DownloadButton } from "../components/DownloadButton";
@@ -6,17 +6,23 @@ import { EChart, type ItemClick } from "../components/EChart";
 import { Figure } from "../components/Figure";
 import { InlineSelect, SENTENCE } from "../components/InlineSelect";
 import { Pager } from "../components/Pager";
+import { Recalculating } from "../components/Recalculating";
 import { SearchBox } from "../components/SearchBox";
 import { SortHeader } from "../components/SortHeader";
 import { StepHeader } from "../components/StepHeader";
+import { StoredChoices } from "../components/StoredChoices";
 import { downloadText } from "../csv";
-import { type Manifest, useManifest } from "../data/bundle";
-import { type Comparison, comparisons, pickComparison, useJson } from "../data/results";
-import type { CompareResult, Genes } from "../data/types";
+import { type CompareKwargs, type Manifest, useManifest } from "../data/bundle";
+import { resolveComparison } from "../data/comparison";
+import { comparisons, useJson } from "../data/results";
+import type { CompareResult, Genes, Samples } from "../data/types";
+import { useResult } from "../data/useResult";
 import { formatCount, formatFixed, formatP, formatSigned } from "../format";
 import { useSettings } from "../route";
 import { FDR_CHOICES, FOLD_CHOICES, log2Cutoff, type Settings } from "../settings";
 import { type Cell, filterRows, pageOf, type SortDirection, sortRows } from "../table";
+import { useLast } from "../useLast";
+import { ComparisonPicker } from "./ComparisonPicker";
 import { classify, comparisonLabel, countChanged, describeResults, resultsCsv } from "./compare";
 import {
   type CompareView,
@@ -31,8 +37,9 @@ import { stepById } from "./steps";
 
 type Change = (update: Partial<Settings>) => void;
 
-/** Step 4: which genes differ? The stored results show at once; moving a cutoff only sorts the
- *  genes again into changed or not, so everything answers without Python. */
+/** Step 4: which genes differ? A stored comparison shows at once; any other, or one with
+ *  samples left out, is recalculated by Python. Moving a cutoff only sorts the genes again into
+ *  changed or not, so it answers without Python. */
 export function CompareStep({ accession }: { accession: string }) {
   const { manifest, error } = useManifest(accession);
   return (
@@ -46,76 +53,138 @@ export function CompareStep({ accession }: { accession: string }) {
 
 function CompareGroups({ accession, manifest }: { accession: string; manifest: Manifest }) {
   const [settings, change] = useSettings();
-  const stored = comparisons(manifest);
-  const comparison = stored.length > 0 ? pickComparison(manifest, settings.comparison) : null;
-  const result = useJson<CompareResult>(accession, comparison?.file ?? null);
+  const hasStored = comparisons(manifest).length > 0;
+  const samples = useJson<Samples>(accession, "samples.json");
   const genes = useJson<Genes>(accession, "genes.json");
-  if (!comparison) return <Alert>{accession} has no stored comparisons.</Alert>;
-  const problem = result.error ?? genes.error;
+  const resolved = hasStored ? resolveComparison(manifest, settings, samples.data) : null;
+  const result = useResult<CompareResult>(
+    accession,
+    resolved?.stored?.file ?? null,
+    resolved && !resolved.stored ? { name: "compare", kwargs: { ...resolved.kwargs } } : null,
+  );
+  const key = resolved ? `${accession}|${JSON.stringify(resolved.kwargs)}` : "";
+  const current = resolved && result.data ? { key, resolved, result: result.data } : undefined;
+  const shown = useLast(current, key);
+  if (!hasStored) return <Alert>{accession} has no stored comparisons.</Alert>;
+  const problem = genes.error ?? samples.error;
+  if (problem) return <Alert>Couldn't load the comparison: {problem}</Alert>;
+  if (!resolved || !samples.data || !genes.data)
+    return <p className="text-ink-2">Loading the comparison…</p>;
+  const label = comparisonLabel(resolved.kwargs);
+
+  let outcome: ReactNode;
+  if (result.error) {
+    outcome = result.pythonDown ? (
+      <StoredChoices
+        manifest={manifest}
+        message={`Python couldn't load, so ${label} can't be calculated.`}
+        change={change}
+      />
+    ) : (
+      <Alert>
+        {resolved.stored ? "Couldn't load the comparison" : "Couldn't compare these groups"}:{" "}
+        {result.error}
+      </Alert>
+    );
+  } else if (current) {
+    outcome = (
+      <Results
+        key={current.key}
+        accession={accession}
+        kwargs={current.resolved.kwargs}
+        slug={current.resolved.slug}
+        result={current.result}
+        genes={genes.data}
+        settings={settings}
+        change={change}
+      />
+    );
+  } else {
+    outcome = (
+      <>
+        {resolved.stored ? (
+          <p className="text-ink-2">Loading {label}…</p>
+        ) : (
+          <Recalculating what={label} />
+        )}
+        {shown && (
+          <div className="grid grid-cols-1 gap-10 opacity-50" aria-busy="true">
+            <Results
+              key={shown.key}
+              accession={accession}
+              kwargs={shown.resolved.kwargs}
+              slug={shown.resolved.slug}
+              result={shown.result}
+              genes={genes.data}
+              settings={settings}
+              change={change}
+            />
+          </div>
+        )}
+      </>
+    );
+  }
 
   return (
     <div className="grid max-w-5xl grid-cols-1 gap-10">
-      <p className={SENTENCE}>
-        Compare{" "}
-        <InlineSelect
-          label="Comparison"
-          testId="comparison-select"
-          value={comparison.id}
-          options={stored.map(({ id, kwargs }) => ({ value: id, label: comparisonLabel(kwargs) }))}
-          onChange={(id) => change({ comparison: id === manifest.default_comparison ? null : id })}
-        />
-        . A gene counts as changed when its FDR is below{" "}
-        <InlineSelect
-          label="FDR cutoff"
-          testId="fdr-cutoff"
-          value={String(settings.fdr)}
-          options={FDR_CHOICES.map((fdr) => ({ value: String(fdr), label: String(fdr) }))}
-          onChange={(fdr) => change({ fdr: Number(fdr) })}
-        />{" "}
-        and it changes at least{" "}
-        <InlineSelect
-          label="Fold-change cutoff"
-          testId="fold-cutoff"
-          value={String(settings.fold)}
-          options={FOLD_CHOICES.map(({ fold }) => ({ value: String(fold), label: `${fold}-fold` }))}
-          onChange={(fold) => change({ fold: Number(fold) })}
-        />
-        .
-      </p>
-      {problem && <Alert>Couldn't load the comparison: {problem}</Alert>}
-      {!problem && (!result.data || !genes.data) && (
-        <p className="text-ink-2">Loading {comparisonLabel(comparison.kwargs)}…</p>
-      )}
-      {!problem && result.data && genes.data && (
-        <Results
-          accession={accession}
-          comparison={comparison}
-          result={result.data}
-          genes={genes.data}
-          settings={settings}
-          change={change}
-        />
-      )}
+      <div className="grid gap-3">
+        <p className={SENTENCE}>
+          <ComparisonPicker
+            manifest={manifest}
+            samples={samples.data}
+            resolved={resolved}
+            change={change}
+          />
+          . A gene counts as changed when its FDR is below{" "}
+          <InlineSelect
+            label="FDR cutoff"
+            testId="fdr-cutoff"
+            value={String(settings.fdr)}
+            options={FDR_CHOICES.map((fdr) => ({ value: String(fdr), label: String(fdr) }))}
+            onChange={(fdr) => change({ fdr: Number(fdr) })}
+          />{" "}
+          and it changes at least{" "}
+          <InlineSelect
+            label="Fold-change cutoff"
+            testId="fold-cutoff"
+            value={String(settings.fold)}
+            options={FOLD_CHOICES.map(({ fold }) => ({
+              value: String(fold),
+              label: `${fold}-fold`,
+            }))}
+            onChange={(fold) => change({ fold: Number(fold) })}
+          />
+          .
+        </p>
+        {resolved.note && (
+          <p data-testid="comparison-note" className="max-w-[76ch] text-ink-2">
+            {resolved.note}
+          </p>
+        )}
+      </div>
+      {outcome}
     </div>
   );
 }
 
 function Results({
   accession,
-  comparison,
+  kwargs,
+  slug,
   result,
   genes,
   settings,
   change,
 }: {
   accession: string;
-  comparison: Comparison;
+  kwargs: CompareKwargs;
+  slug: string;
   result: CompareResult;
   genes: Genes;
   settings: Settings;
   change: Change;
 }) {
-  const { group_a: groupA, group_b: groupB } = comparison.kwargs;
+  const { group_a: groupA, group_b: groupB } = kwargs;
   const log2fc = log2Cutoff(settings.fold);
   const classes = useMemo(
     () => classify(result, settings.fdr, log2fc),
@@ -202,7 +271,8 @@ function Results({
 
       <ResultsTable
         accession={accession}
-        comparison={comparison}
+        kwargs={kwargs}
+        slug={slug}
         result={result}
         genes={genes}
         classes={classes}
@@ -273,20 +343,22 @@ function cellOf(key: ColumnKey, gene: number, genes: Genes, result: CompareResul
 
 function ResultsTable({
   accession,
-  comparison,
+  kwargs,
+  slug,
   result,
   genes,
   classes,
   onSelect,
 }: {
   accession: string;
-  comparison: Comparison;
+  kwargs: CompareKwargs;
+  slug: string;
   result: CompareResult;
   genes: Genes;
   classes: Int8Array;
   onSelect: (gene: number) => void;
 }) {
-  const { group_a: groupA, group_b: groupB, paired } = comparison.kwargs;
+  const { group_a: groupA, group_b: groupB, paired } = kwargs;
   const [query, setQuery] = useState("");
   const [changedOnly, setChangedOnly] = useState(true);
   const [sort, setSort] = useState<{ key: ColumnKey; direction: SortDirection }>({
@@ -345,8 +417,8 @@ function ResultsTable({
   };
   const download = () =>
     downloadText(
-      `${accession}_${comparison.id}_genes.csv`,
-      resultsCsv(genes, result, classes, comparison.kwargs),
+      `${accession}_${slug}_genes.csv`,
+      resultsCsv(genes, result, classes, kwargs),
       "text/csv;charset=utf-8",
     );
 
