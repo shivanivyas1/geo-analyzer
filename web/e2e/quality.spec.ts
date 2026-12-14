@@ -43,6 +43,23 @@ test("leaving out a flagged sample recalculates Compare without it", async ({ pa
   });
 });
 
+test("after leaving out a sample, Compare is ready without waiting", async ({ page }) => {
+  await page.goto("./#/GSE10072/quality");
+  const status = page.getByTestId("python-status");
+  await expect(status).toHaveText("✓ Browser matches pipeline", { timeout: 90_000 });
+  await page.getByRole("checkbox", { name: "Leave out GSM254642" }).check();
+  // Quality needs no Python, but the later steps' results start at once.
+  await expect(status).toHaveText("Python working…");
+  await expect(status).toHaveText("✓ Browser matches pipeline", { timeout: 90_000 });
+  await page
+    .getByRole("navigation", { name: "Steps" })
+    .getByRole("link", { name: /Compare groups/ })
+    .click();
+  await expect(page.getByTestId("change-summary")).toContainText("549 of 12,502", {
+    timeout: 1_000,
+  });
+});
+
 test("any sample can be left out from the list below the table", async ({ page }) => {
   await page.goto("./#/GSE10072/quality");
   await page.getByLabel("Leave out another sample").selectOption({ label: "GSM254626 (normal)" });

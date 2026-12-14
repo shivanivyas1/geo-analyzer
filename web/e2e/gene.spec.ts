@@ -78,6 +78,17 @@ test("once Python is ready, a gene's plot arrives within a second", async ({ pag
   expect(elapsed).toBeLessThan(1_000);
 });
 
+test("the gene panel follows a comparison of one's own", async ({ page }) => {
+  await page.goto("./#/GSE10072/compare?trait=sex&b=male&a=female&gene=7157");
+  const dialog = page.getByRole("dialog", { name: "TP53" });
+  // Python is still loading, so the panel says what it waits for.
+  await expect(dialog).toContainText("Python is recalculating sex: male vs female");
+  // TP53's log2 fold change, male vs female (0.0293 in CPython).
+  await expect(dialog).toContainText("+0.03", { timeout: 90_000 });
+  await expect(dialog.getByRole("heading", { name: "sex: male vs female" })).toBeVisible();
+  await expect(dialog).not.toContainText("recalculating");
+});
+
 test("without Python the panel keeps its numbers and explains the missing plot", async ({
   page,
   context,

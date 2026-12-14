@@ -1,8 +1,19 @@
 import { lazy, type ReactNode, Suspense, useEffect, useState } from "react";
-import { useManifest } from "../data/bundle";
-import { pickComparison, prefetchJson } from "../data/results";
+import { type Manifest, useManifest } from "../data/bundle";
+import { knownOut, resolveComparison } from "../data/comparison";
+import {
+  comparisons,
+  pickComparison,
+  prefetchJson,
+  storedPathways,
+  useJson,
+} from "../data/results";
+import type { Samples } from "../data/types";
+import { python } from "../python";
+import { prefetchPython } from "../python/results";
 import { startSelfCheck } from "../python/selfCheck";
 import { type Route, toHash } from "../route";
+import { log2Cutoff, type Settings } from "../settings";
 import { STEPS, stepById } from "../steps/steps";
 import { StepErrorBoundary } from "./StepErrorBoundary";
 import { TopBar } from "./TopBar";
@@ -133,10 +144,19 @@ export function AppShell({ route, children }: { route: StepRoute; children: Reac
 
 /** Once the manifest is in, starts downloading what the steps draw from, so each step opens
  *  with its results ready: the gene and sample tables, the stored quality and map results, and
- *  the comparison in the link (the default one when the link names none). */
+ *  the comparison in the link (the default one when the link names none). When the link names
+ *  groups or left-out samples, Python starts on the later steps' results too. */
 function usePrefetch(route: StepRoute) {
-  const { manifest } = useManifest(route.accession);
-  const comparisonId = route.settings.comparison;
+  const { accession, settings } = route;
+  const { manifest } = useManifest(accession);
+  const samples = useJson<Samples>(accession, "samples.json");
+  const plan = manifest && samples.data ? pythonPlan(manifest, settings, samples.data) : "[]";
+  useEffect(() => {
+    if (python.snapshot.state === "error") return;
+    for (const [name, kwargs] of JSON.parse(plan) as [string, Record<string, unknown>][])
+      prefetchPython(accession, name, kwargs);
+  }, [accession, plan]);
+  const comparisonId = settings.comparison;
   useEffect(() => {
     if (!manifest) return;
     const comparison = pickComparison(manifest, comparisonId);
@@ -152,6 +172,27 @@ function usePrefetch(route: StepRoute) {
       ...pathways,
     ]);
   }, [manifest, comparisonId]);
+}
+
+/** What Python will be asked for by the later steps, in step order (sample map, Compare,
+ *  Pathways), as JSON so an unchanged plan starts nothing new. "[]" when the link names no
+ *  groups or left-out samples. The arguments are written as each step writes them, so the
+ *  step finds the answer waiting. */
+function pythonPlan(manifest: Manifest, settings: Settings, samples: Samples): string {
+  if (comparisons(manifest).length === 0) return "[]";
+  if (settings.groups === null && settings.out.length === 0) return "[]";
+  const resolved = resolveComparison(manifest, settings, samples);
+  if (!resolved) return "[]";
+  const calls: [string, Record<string, unknown>][] = [];
+  const known = knownOut(settings.out, samples);
+  if (known.length > 0) calls.push(["pca", { excluded: known }]);
+  if (!resolved.stored) calls.push(["compare", { ...resolved.kwargs }]);
+  const log2fc = log2Cutoff(settings.fold);
+  const sets = resolved.stored
+    ? storedPathways(manifest, resolved.stored.id, settings.fdr, log2fc)
+    : null;
+  if (!sets) calls.push(["pathways", { comparison: resolved.kwargs, fdr: settings.fdr, log2fc }]);
+  return JSON.stringify(calls);
 }
 
 /** Starts Python's self-check for the dataset; it runs once per dataset. */

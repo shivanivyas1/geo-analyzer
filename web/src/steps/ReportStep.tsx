@@ -4,16 +4,13 @@ import { ChangeLegend } from "../components/ChangeLegend";
 import { DownloadButton } from "../components/DownloadButton";
 import { EChart } from "../components/EChart";
 import { Figure } from "../components/Figure";
+import { Recalculating } from "../components/Recalculating";
 import { StepHeader } from "../components/StepHeader";
+import { StoredChoices } from "../components/StoredChoices";
 import { downloadText } from "../csv";
-import { type Manifest, useManifest } from "../data/bundle";
-import {
-  type Comparison,
-  comparisons,
-  pickComparison,
-  storedPathways,
-  useJson,
-} from "../data/results";
+import { type CompareKwargs, type Manifest, useManifest } from "../data/bundle";
+import { knownOut, resolveComparison } from "../data/comparison";
+import { comparisons, storedPathways, useJson } from "../data/results";
 import type {
   CompareResult,
   Genes,
@@ -22,10 +19,10 @@ import type {
   QcResult,
   Samples,
 } from "../data/types";
-import { formatCount, formatFixed } from "../format";
+import { type ResultState, useResult } from "../data/useResult";
+import { formatCount, formatFixed, listText } from "../format";
 import { usePythonStatus } from "../python";
 import { useSelfCheck } from "../python/selfCheck";
-import { type PythonCall, usePythonCall } from "../python/usePythonCall";
 import { useSettings } from "../route";
 import { log2Cutoff, type Settings } from "../settings";
 import { classify, comparisonLabel, countChanged, resultsCsv } from "./compare";
@@ -57,42 +54,70 @@ export function ReportStep({ accession }: { accession: string }) {
 }
 
 function Report({ accession, manifest }: { accession: string; manifest: Manifest }) {
-  const [settings] = useSettings();
-  const comparison = pickComparison(manifest, settings.comparison);
+  const [settings, change] = useSettings();
   const log2fc = log2Cutoff(settings.fold);
   const samples = useJson<Samples>(accession, "samples.json");
   const qc = useJson<QcResult>(accession, "qc.json");
-  const pca = useJson<PcaResult>(accession, "pca.json");
   const genes = useJson<Genes>(accession, "genes.json");
-  const result = useJson<CompareResult>(accession, comparison.file);
-  const setsFile = storedPathways(manifest, comparison.id, settings.fdr, log2fc);
-  const storedSets = useJson<PathwaysResult>(accession, setsFile);
-  const call = usePythonCall<PathwaysResult>(
+  const resolved = resolveComparison(manifest, settings, samples.data);
+  // The trait tests, asked for as the sample map asks, so either answers the other.
+  const leaving = settings.out.length > 0;
+  const known = leaving && samples.data ? knownOut(settings.out, samples.data) : [];
+  const pca = useResult<PcaResult>(
     accession,
-    "pathways",
-    setsFile ? null : { comparison: comparison.kwargs, fdr: settings.fdr, log2fc },
+    (!leaving || samples.data) && known.length === 0 ? "pca.json" : null,
+    known.length > 0 ? { name: "pca", kwargs: { excluded: known } } : null,
+  );
+  const result = useResult<CompareResult>(
+    accession,
+    resolved?.stored?.file ?? null,
+    resolved && !resolved.stored ? { name: "compare", kwargs: { ...resolved.kwargs } } : null,
+  );
+  const setsFile = resolved?.stored
+    ? storedPathways(manifest, resolved.stored.id, settings.fdr, log2fc)
+    : null;
+  const sets = useResult<PathwaysResult>(
+    accession,
+    setsFile,
+    resolved && !setsFile
+      ? { name: "pathways", kwargs: { comparison: resolved.kwargs, fdr: settings.fdr, log2fc } }
+      : null,
   );
   const python = usePythonStatus();
   const check = useSelfCheck();
-  const sets = setsFile ? storedSets.data : call.status === "ready" ? call.value : undefined;
-  const browserPython =
-    !setsFile && sets && (python.state === "ready" || python.state === "working")
-      ? python.detail
-      : null;
   const classes = useMemo(
     () => (result.data ? classify(result.data, settings.fdr, log2fc) : null),
     [result.data, settings.fdr, log2fc],
   );
-  const problem = result.error ?? genes.error ?? samples.error ?? qc.error ?? pca.error;
+  const problem =
+    genes.error ??
+    samples.error ??
+    qc.error ??
+    (result.pythonDown ? undefined : (result.error ?? (pca.pythonDown ? undefined : pca.error)));
+  if (!resolved)
+    return problem ? (
+      <Alert>Couldn't load the report: {problem}</Alert>
+    ) : (
+      <p className="text-ink-2">Loading the report…</p>
+    );
 
+  const { kwargs, slug } = resolved;
+  const label = comparisonLabel(kwargs);
+  const comparisonInBrowser = resolved.stored === null;
+  const recalculated =
+    (comparisonInBrowser && result.data !== undefined) ||
+    (setsFile === null && sets.data !== undefined);
+  const browserPython =
+    recalculated && (python.state === "ready" || python.state === "working") ? python.detail : null;
   const methods = methodsText({
     manifest,
-    comparison,
-    pairs: comparison.kwargs.paired && result.data ? result.data.samples_a.length : null,
+    comparison: resolved,
+    pairs: kwargs.paired && result.data ? result.data.samples_a.length : null,
     fdr: settings.fdr,
     log2fc,
     fold: settings.fold,
     browserPython,
+    comparisonInBrowser,
     selfCheck: check.state === "passed" || check.state === "failed" ? check.state : null,
   });
   const save = (file: string, text: string, type: string) =>
@@ -140,20 +165,16 @@ function Report({ accession, manifest }: { accession: string; manifest: Manifest
             result.data &&
             genes.data &&
             classes &&
-            save(
-              `${comparison.id}_genes.csv`,
-              resultsCsv(genes.data, result.data, classes, comparison.kwargs),
-              csv,
-            )
+            save(`${slug}_genes.csv`, resultsCsv(genes.data, result.data, classes, kwargs), csv)
           }
         />
         <DownloadButton
           label="Gene sets (CSV)"
-          disabled={!sets || !genes.data}
+          disabled={!sets.data || !genes.data}
           onClick={() =>
-            sets &&
+            sets.data &&
             genes.data &&
-            save(`${comparison.id}_gene_sets.csv`, pathwaysCsv(sets, genes.data), csv)
+            save(`${slug}_gene_sets.csv`, pathwaysCsv(sets.data, genes.data), csv)
           }
         />
         <DownloadButton
@@ -163,7 +184,7 @@ function Report({ accession, manifest }: { accession: string; manifest: Manifest
               "settings.json",
               settingsJson({
                 manifest,
-                comparison,
+                comparison: { id: slug, kwargs },
                 fdr: settings.fdr,
                 log2fc,
                 fold: settings.fold,
@@ -177,6 +198,15 @@ function Report({ accession, manifest }: { accession: string; manifest: Manifest
       </div>
 
       {problem && <Alert>Couldn't load the report: {problem}</Alert>}
+      {result.pythonDown && (
+        <div className="print:hidden">
+          <StoredChoices
+            manifest={manifest}
+            message={`Python couldn't load, so ${label} can't be calculated for this report.`}
+            change={change}
+          />
+        </div>
+      )}
 
       <article data-testid="report" className="grid gap-8">
         <section>
@@ -185,7 +215,10 @@ function Report({ accession, manifest }: { accession: string; manifest: Manifest
             <Setting label="Dataset">
               {manifest.accession}: {manifest.title}
             </Setting>
-            <Setting label="Comparison">{comparisonLabel(comparison.kwargs)}</Setting>
+            <Setting label="Comparison">{label}</Setting>
+            {kwargs.excluded.length > 0 && (
+              <Setting label="Left out">{listText(kwargs.excluded)}</Setting>
+            )}
             <Setting label="Changed genes">
               FDR below {settings.fdr} and at least {settings.fold}-fold
             </Setting>
@@ -204,26 +237,33 @@ function Report({ accession, manifest }: { accession: string; manifest: Manifest
           {result.data && classes && qc.data ? (
             <Findings
               manifest={manifest}
-              comparison={comparison}
+              kwargs={kwargs}
               result={result.data}
               classes={classes}
               qc={qc.data}
             />
           ) : (
-            !problem && <p className="mt-3 text-ink-2">Loading the results…</p>
+            !problem &&
+            !result.error &&
+            (comparisonInBrowser && !result.data ? (
+              <div className="mt-3">
+                <Recalculating what={label} />
+              </div>
+            ) : (
+              <p className="mt-3 text-ink-2">Loading the results…</p>
+            ))
           )}
           <GeneSetFindings
-            comparison={comparison}
+            kwargs={kwargs}
             sets={sets}
-            error={storedSets.error}
-            call={call}
+            stored={setsFile !== null}
             settings={settings}
           />
         </section>
 
         {result.data && genes.data && classes && (
           <ReportVolcano
-            comparison={comparison}
+            kwargs={kwargs}
             result={result.data}
             genes={genes.data}
             classes={classes}
@@ -289,18 +329,18 @@ function Link({ href, children }: { href: string; children: ReactNode }) {
 
 function Findings({
   manifest,
-  comparison,
+  kwargs,
   result,
   classes,
   qc,
 }: {
   manifest: Manifest;
-  comparison: Comparison;
+  kwargs: CompareKwargs;
   result: CompareResult;
   classes: Int8Array;
   qc: QcResult;
 }) {
-  const { group_a: groupA, group_b: groupB, excluded } = comparison.kwargs;
+  const { group_a: groupA, group_b: groupB, excluded } = kwargs;
   const counts = countChanged(classes);
   const flagged = qc.sample_id.filter((_, i) => qc.outlier[i]);
   const groups = Object.entries(manifest.tissue_counts)
@@ -338,37 +378,39 @@ function Findings({
 }
 
 function GeneSetFindings({
-  comparison,
-  sets,
-  error,
-  call,
+  kwargs,
+  sets: answer,
+  stored,
   settings,
 }: {
-  comparison: Comparison;
-  sets: PathwaysResult | undefined;
-  /** Why the stored gene sets couldn't load, if they couldn't. */
-  error: string | undefined;
-  call: PythonCall<PathwaysResult>;
+  kwargs: CompareKwargs;
+  sets: ResultState<PathwaysResult>;
+  /** Whether the gene sets come from a stored file rather than from Python. */
+  stored: boolean;
   settings: Settings;
 }) {
-  const { group_a: groupA, group_b: groupB } = comparison.kwargs;
+  const { group_a: groupA, group_b: groupB } = kwargs;
+  const sets = answer.data;
   if (!sets) {
-    if (error) return <p className="mt-3 text-ink-2">Couldn't load the gene sets: {error}</p>;
-    if (call.status === "error") {
+    if (answer.error) {
       return (
         <p className="mt-3 text-ink-2">
-          {call.pythonDown
-            ? "Python couldn't load, so the gene sets can't be tested at these cutoffs."
-            : `Couldn't test the gene sets at these cutoffs: ${call.message}`}
+          {stored
+            ? `Couldn't load the gene sets: ${answer.error}`
+            : answer.pythonDown
+              ? "Python couldn't load, so the gene sets can't be tested at these cutoffs."
+              : `Couldn't test the gene sets at these cutoffs: ${answer.error}`}
         </p>
       );
     }
-    return (
-      <p className="mt-3 text-ink-2">
-        {call.status === "idle"
-          ? "Loading the gene sets…"
-          : `Testing the gene sets with Python for FDR below ${settings.fdr} and ${settings.fold}-fold…`}
-      </p>
+    return stored || !answer.waiting ? (
+      <p className="mt-3 text-ink-2">Loading the gene sets…</p>
+    ) : (
+      <div className="mt-3">
+        <Recalculating
+          what={`the gene sets at FDR below ${settings.fdr} and ${settings.fold}-fold`}
+        />
+      </div>
     );
   }
   const rows: [string, "up" | "down" | "all"][] = [
@@ -408,19 +450,19 @@ function GeneSetFindings({
 }
 
 function ReportVolcano({
-  comparison,
+  kwargs,
   result,
   genes,
   classes,
   settings,
 }: {
-  comparison: Comparison;
+  kwargs: CompareKwargs;
   result: CompareResult;
   genes: Genes;
   classes: Int8Array;
   settings: Settings;
 }) {
-  const { group_a: groupA, group_b: groupB } = comparison.kwargs;
+  const { group_a: groupA, group_b: groupB } = kwargs;
   const option = useMemo(
     () =>
       volcanoOption({

@@ -49,6 +49,14 @@ test("other cutoffs are recalculated by Python", async ({ page }) => {
   await expect(page.getByTestId("pathways-summary")).toContainText("1,490", { timeout: 60_000 });
 });
 
+test("Pathways follows a comparison of one's own", async ({ page }) => {
+  await page.goto(`${PATHWAYS}?trait=sex&b=male&a=female`);
+  await expect(page.getByRole("main")).toContainText("in sex: male vs female, at FDR below");
+  const summary = page.getByTestId("pathways-summary");
+  await expect(summary).toContainText("6 changed genes", { timeout: 90_000 });
+  await expect(summary).toContainText("0 of 50");
+});
+
 test("without Python, other cutoffs explain what's missing and offer the stored ones", async ({
   page,
   context,

@@ -1,23 +1,21 @@
-import { Fragment, useId, useMemo, useState } from "react";
+import { Fragment, type ReactNode, useId, useMemo, useState } from "react";
 import { Alert } from "../components/Alert";
 import { DownloadButton } from "../components/DownloadButton";
 import { InlineSelect, SENTENCE } from "../components/InlineSelect";
+import { Recalculating } from "../components/Recalculating";
 import { StepHeader } from "../components/StepHeader";
+import { StoredChoices } from "../components/StoredChoices";
 import { downloadText } from "../csv";
-import { type Manifest, useManifest } from "../data/bundle";
-import {
-  type Comparison,
-  comparisons,
-  pickComparison,
-  storedPathways,
-  useJson,
-} from "../data/results";
-import type { Genes, PathwaysResult } from "../data/types";
+import { type CompareKwargs, type Manifest, useManifest } from "../data/bundle";
+import { type ResolvedComparison, resolveComparison } from "../data/comparison";
+import { comparisons, storedPathways, useJson } from "../data/results";
+import type { Genes, PathwaysResult, Samples } from "../data/types";
+import { useResult } from "../data/useResult";
 import { formatCount, formatFixed, formatP } from "../format";
 import { usePythonStatus } from "../python";
-import { usePythonCall } from "../python/usePythonCall";
 import { toHash, useSettings } from "../route";
 import { type Direction, log2Cutoff, type Settings } from "../settings";
+import { useLast } from "../useLast";
 import { comparisonLabel } from "./compare";
 import {
   pathwaysCsv,
@@ -34,8 +32,9 @@ type Change = (update: Partial<Settings>) => void;
 const SET_FDR = 0.05;
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
-/** Step 5: what do the changed genes do together? The gene sets are stored for each
- *  comparison at the default cutoffs; at other cutoffs Python tests them again. */
+/** Step 5: what do the changed genes do together? The gene sets are stored for each stored
+ *  comparison at the default cutoffs; for any other comparison or cutoffs Python tests them
+ *  again. */
 export function PathwaysStep({ accession }: { accession: string }) {
   const { manifest, error } = useManifest(accession);
   return (
@@ -49,27 +48,99 @@ export function PathwaysStep({ accession }: { accession: string }) {
 
 function GeneSets({ accession, manifest }: { accession: string; manifest: Manifest }) {
   const [settings, change] = useSettings();
-  const comparison =
-    comparisons(manifest).length > 0 ? pickComparison(manifest, settings.comparison) : null;
-  const log2fc = log2Cutoff(settings.fold);
-  const file = comparison ? storedPathways(manifest, comparison.id, settings.fdr, log2fc) : null;
-  const stored = useJson<PathwaysResult>(accession, file);
-  const call = usePythonCall<PathwaysResult>(
-    accession,
-    "pathways",
-    comparison && !file ? { comparison: comparison.kwargs, fdr: settings.fdr, log2fc } : null,
-  );
+  const hasStored = comparisons(manifest).length > 0;
+  const samples = useJson<Samples>(accession, "samples.json");
   const genes = useJson<Genes>(accession, "genes.json");
-  if (!comparison) return <Alert>{accession} has no stored comparisons.</Alert>;
+  const resolved = hasStored ? resolveComparison(manifest, settings, samples.data) : null;
+  const log2fc = log2Cutoff(settings.fold);
+  const file = resolved?.stored
+    ? storedPathways(manifest, resolved.stored.id, settings.fdr, log2fc)
+    : null;
+  const sets = useResult<PathwaysResult>(
+    accession,
+    file,
+    resolved && !file
+      ? { name: "pathways", kwargs: { comparison: resolved.kwargs, fdr: settings.fdr, log2fc } }
+      : null,
+  );
+  const key = resolved
+    ? `${accession}|${JSON.stringify(resolved.kwargs)}|${settings.fdr}|${settings.fold}`
+    : "";
+  const current = resolved && sets.data ? { key, resolved, result: sets.data } : undefined;
+  const shown = useLast(current, key);
+  if (!hasStored) return <Alert>{accession} has no stored comparisons.</Alert>;
+  // The samples matter only for a link that names groups or left-out samples.
+  const problem = genes.error ?? (resolved ? undefined : samples.error);
+  if (problem) return <Alert>Couldn't load the gene sets: {problem}</Alert>;
+  if (!resolved || !genes.data) return <p className="text-ink-2">Loading the gene sets…</p>;
 
-  const { group_a: groupA, group_b: groupB } = comparison.kwargs;
-  const result = file ? stored.data : call.status === "ready" ? call.value : undefined;
-  const problem = (file ? stored.error : undefined) ?? genes.error;
+  const { group_a: groupA, group_b: groupB } = resolved.kwargs;
+  const label = comparisonLabel(resolved.kwargs);
   const directions: { value: Direction; label: string }[] = [
     { value: "all", label: "changed" },
     { value: "up", label: `higher in ${groupB}` },
     { value: "down", label: `higher in ${groupA}` },
   ];
+  const allGenes = genes.data;
+  const results = (view: Shown) => (
+    <Results
+      key={`${view.key}|${settings.direction}`}
+      accession={accession}
+      kwargs={view.resolved.kwargs}
+      slug={view.resolved.slug}
+      result={view.result}
+      genes={allGenes}
+      direction={settings.direction}
+      change={change}
+    />
+  );
+
+  let outcome: ReactNode;
+  if (sets.error) {
+    if (file) outcome = <Alert>Couldn't load the gene sets: {sets.error}</Alert>;
+    else if (resolved.stored)
+      outcome = (
+        <Recalculation
+          message={sets.error}
+          pythonDown={sets.pythonDown}
+          stored={storedCutoffs(manifest, resolved.stored.id)}
+          change={change}
+        />
+      );
+    else if (sets.pythonDown)
+      outcome = (
+        <StoredChoices
+          manifest={manifest}
+          message={`Python couldn't load, so the gene sets for ${label} can't be tested.`}
+          change={change}
+        />
+      );
+    else
+      outcome = (
+        <Alert>
+          Couldn't test the gene sets for {label}: {sets.error}
+        </Alert>
+      );
+  } else if (current) {
+    outcome = results(current);
+  } else {
+    outcome = (
+      <>
+        {file ? (
+          <p className="text-ink-2">Loading the gene sets…</p>
+        ) : (
+          <Recalculating
+            what={`the gene sets at FDR below ${settings.fdr} and ${settings.fold}-fold`}
+          />
+        )}
+        {shown && (
+          <div className="grid grid-cols-1 gap-8 opacity-50" aria-busy="true">
+            {results(shown)}
+          </div>
+        )}
+      </>
+    );
+  }
 
   return (
     <div className="grid max-w-5xl grid-cols-1 gap-8">
@@ -82,8 +153,8 @@ function GeneSets({ accession, manifest }: { accession: string; manifest: Manife
           options={directions}
           onChange={(direction) => change({ direction })}
         />{" "}
-        in <span className="font-semibold">{comparisonLabel(comparison.kwargs)}</span>, at FDR below{" "}
-        {settings.fdr} and at least {settings.fold}-fold.{" "}
+        in <span className="font-semibold">{label}</span>, at FDR below {settings.fdr} and at least{" "}
+        {settings.fold}-fold.{" "}
         <a
           href={toHash({ kind: "step", accession, step: "compare", settings })}
           className={`rounded-ctl font-sans text-[15px] font-semibold whitespace-nowrap text-ink underline decoration-line-strong underline-offset-3 hover:decoration-ink ${FOCUS}`}
@@ -91,56 +162,16 @@ function GeneSets({ accession, manifest }: { accession: string; manifest: Manife
           Change these on the Compare step
         </a>
       </p>
-
-      {problem && <Alert>Couldn't load the gene sets: {problem}</Alert>}
-      {!problem && !file && call.status === "error" && (
-        <Recalculation
-          message={call.message}
-          pythonDown={call.pythonDown}
-          stored={storedCutoffs(manifest, comparison.id)}
-          change={change}
-        />
-      )}
-      {!problem && !file && (call.status === "waiting" || call.status === "idle") && (
-        <Waiting settings={settings} />
-      )}
-      {!problem && ((file && !stored.data) || (result && !genes.data)) && (
-        <p className="text-ink-2">Loading the gene sets…</p>
-      )}
-      {!problem && result && genes.data && (
-        <Results
-          key={`${comparison.id}|${settings.fdr}|${settings.fold}|${settings.direction}`}
-          accession={accession}
-          comparison={comparison}
-          result={result}
-          genes={genes.data}
-          direction={settings.direction}
-          change={change}
-        />
-      )}
+      {outcome}
     </div>
   );
 }
 
-function Waiting({ settings }: { settings: Settings }) {
-  const python = usePythonStatus();
-  return (
-    <p role="status" className="flex items-start gap-2.5 text-ink-2">
-      <span
-        aria-hidden="true"
-        className="mt-2 size-2 shrink-0 rounded-full bg-ink-3 motion-safe:animate-pulse"
-      />
-      <span>
-        Recalculating the gene sets with Python for FDR below {settings.fdr} and {settings.fold}
-        -fold…
-        {python.state === "loading" && (
-          <span className="block text-[14px]">
-            Waiting for Python: {python.detail || "starting…"}
-          </span>
-        )}
-      </span>
-    </p>
-  );
+/** Gene sets on show, with the comparison and cutoffs they were tested at. */
+interface Shown {
+  key: string;
+  resolved: ResolvedComparison;
+  result: PathwaysResult;
 }
 
 function Recalculation({
@@ -180,20 +211,23 @@ function Recalculation({
 
 function Results({
   accession,
-  comparison,
+  kwargs,
+  slug,
   result,
   genes,
   direction,
   change,
 }: {
   accession: string;
-  comparison: Comparison;
+  kwargs: CompareKwargs;
+  /** Names the comparison in the file name. */
+  slug: string;
   result: PathwaysResult;
   genes: Genes;
   direction: Direction;
   change: Change;
 }) {
-  const { group_a: groupA, group_b: groupB } = comparison.kwargs;
+  const { group_a: groupA, group_b: groupB } = kwargs;
   const table = result[direction];
   const changed = result.changed[direction];
   const significant = significantSets(table, SET_FDR);
@@ -210,7 +244,7 @@ function Results({
     });
   const download = () =>
     downloadText(
-      `${accession}_${comparison.id}_gene_sets.csv`,
+      `${accession}_${slug}_gene_sets.csv`,
       pathwaysCsv(result, genes),
       "text/csv;charset=utf-8",
     );

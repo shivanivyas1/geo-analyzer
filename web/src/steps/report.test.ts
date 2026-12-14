@@ -55,6 +55,7 @@ const INPUT = {
   log2fc: 1,
   fold: 2,
   browserPython: null,
+  comparisonInBrowser: false,
   selfCheck: null,
 };
 
@@ -164,4 +165,14 @@ test("methodsText reports the self-check when results were recalculated in the b
     "A self-check that recomputed the stored default comparison in the browser did not match it, so these results may differ from the pipeline's.",
   );
   expect(methodsText({ ...INPUT, selfCheck: "passed" })).not.toContain("self-check");
+});
+
+test("methodsText says when the comparison itself was recalculated in the browser", () => {
+  const browserPython = "Python 3.14.2, NumPy 2.4.6, SciPy 1.18.0, Pyodide 314.0.8";
+  expect(methodsText({ ...INPUT, browserPython, comparisonInBrowser: true })).toContain(
+    `The comparison and its gene sets were recalculated in the browser with ${browserPython}.`,
+  );
+  expect(methodsText({ ...INPUT, browserPython })).toContain(
+    `Gene sets at these cutoffs were recalculated in the browser with ${browserPython}.`,
+  );
 });

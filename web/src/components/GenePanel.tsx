@@ -1,8 +1,10 @@
 import { type ReactNode, useEffect, useId, useMemo, useRef } from "react";
 import { DOWN, SAME, UP } from "../colors";
-import { useManifest } from "../data/bundle";
-import { type Comparison, comparisons, pickComparison, useJson } from "../data/results";
-import type { CompareResult, GeneResult, Genes } from "../data/types";
+import { type CompareKwargs, useManifest } from "../data/bundle";
+import { type ResolvedComparison, resolveComparison } from "../data/comparison";
+import { comparisons, useJson } from "../data/results";
+import type { CompareResult, GeneResult, Genes, Samples } from "../data/types";
+import { useResult } from "../data/useResult";
 import { formatFixed, formatP, formatSigned } from "../format";
 import { usePythonStatus } from "../python";
 import { usePythonCall } from "../python/usePythonCall";
@@ -13,13 +15,15 @@ import { geneOption } from "../steps/geneChart";
 import { Alert } from "./Alert";
 import { EChart } from "./EChart";
 import { Figure } from "./Figure";
+import { Recalculating } from "./Recalculating";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 const PLOT_HEIGHT = 260;
 
-/** One gene in the current comparison, over the page: its stored statistics at once, then a
- *  plot of its values in each group once Python has them. Esc, "Close" or a click outside
- *  closes it, which takes the gene out of the link. */
+/** One gene in the current comparison, over the page: its statistics (at once when the
+ *  comparison is stored, otherwise once Python has recalculated it), then a plot of its values
+ *  in each group once Python has them. Esc, "Close" or a click outside closes it, which takes
+ *  the gene out of the link. */
 export function GenePanel({ accession, geneId }: { accession: string; geneId: string }) {
   const [settings, change] = useSettings();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -56,26 +60,29 @@ export function GenePanel({ accession, geneId }: { accession: string; geneId: st
 
   const { manifest, error: manifestError } = useManifest(accession);
   const genes = useJson<Genes>(accession, "genes.json");
-  const comparison =
-    manifest && comparisons(manifest).length > 0
-      ? pickComparison(manifest, settings.comparison)
-      : null;
+  const samples = useJson<Samples>(accession, "samples.json");
+  const hasStored = manifest !== undefined && comparisons(manifest).length > 0;
+  const resolved =
+    manifest && hasStored ? resolveComparison(manifest, settings, samples.data) : null;
   const index = genes.data ? genes.data.gene_id.indexOf(geneId) : -1;
   const symbol = index >= 0 ? genes.data?.gene_symbol[index] : undefined;
   const title = index >= 0 ? genes.data?.gene_title[index] : undefined;
-  const problem = manifestError ?? genes.error;
+  // The samples matter only for a link that names groups or left-out samples.
+  const problem =
+    manifestError ?? genes.error ?? (resolved || !hasStored ? undefined : samples.error);
 
   let body: ReactNode;
   if (problem) body = <Alert>Couldn't load this gene: {problem}</Alert>;
   else if (!manifest || !genes.data) body = <p className="text-ink-2">Loading…</p>;
   else if (index < 0)
     body = <p className="text-ink">No gene with Entrez ID {geneId} in this dataset.</p>;
-  else if (!comparison) body = <Alert>{accession} has no stored comparisons.</Alert>;
+  else if (!hasStored) body = <Alert>{accession} has no stored comparisons.</Alert>;
+  else if (!resolved) body = <p className="text-ink-2">Loading…</p>;
   else
     body = (
       <GeneDetails
         accession={accession}
-        comparison={comparison}
+        resolved={resolved}
         genes={genes.data}
         index={index}
         settings={settings}
@@ -125,19 +132,27 @@ const RESULT_COLORS = { 1: UP, [-1]: DOWN, 0: SAME } as const;
 
 function GeneDetails({
   accession,
-  comparison,
+  resolved,
   genes,
   index,
   settings,
 }: {
   accession: string;
-  comparison: Comparison;
+  resolved: ResolvedComparison;
   genes: Genes;
   index: number;
   settings: Settings;
 }) {
-  const { group_a: groupA, group_b: groupB } = comparison.kwargs;
-  const result = useJson<CompareResult>(accession, comparison.file);
+  const { kwargs, stored } = resolved;
+  const { group_a: groupA, group_b: groupB } = kwargs;
+  const label = comparisonLabel(kwargs);
+  // The same answer the Compare step shows, so it is instant once either has asked.
+  const result = useResult<CompareResult>(
+    accession,
+    stored?.file ?? null,
+    stored ? null : { name: "compare", kwargs: { ...kwargs } },
+  );
+  const python = usePythonStatus();
   const statsId = useId();
   const geneId = genes.gene_id[index];
   const symbol = genes.gene_symbol[index];
@@ -170,10 +185,29 @@ function GeneDetails({
 
       <section aria-labelledby={statsId}>
         <h3 id={statsId} className="font-serif text-[17px] font-semibold text-ink">
-          {comparisonLabel(comparison.kwargs)}
+          {label}
         </h3>
-        {result.error && <Alert>Couldn't load the comparison: {result.error}</Alert>}
-        {!result.error && !result.data && <p className="mt-2 text-ink-2">Loading…</p>}
+        {result.error &&
+          (result.pythonDown ? (
+            <Alert>
+              <p>Python couldn't load, so {label} can't be calculated.</p>
+              <p className="mt-1 text-ink-2">{python.detail}</p>
+            </Alert>
+          ) : (
+            <Alert>
+              {stored ? "Couldn't load the comparison" : "Couldn't compare these groups"}:{" "}
+              {result.error}
+            </Alert>
+          ))}
+        {!result.error &&
+          !result.data &&
+          (stored ? (
+            <p className="mt-2 text-ink-2">Loading…</p>
+          ) : (
+            <div className="mt-2">
+              <Recalculating what={label} />
+            </div>
+          ))}
         {result.data && (
           <Stats
             result={result.data}
@@ -185,7 +219,13 @@ function GeneDetails({
         )}
       </section>
 
-      <GenePlot accession={accession} comparison={comparison} geneId={geneId} symbol={symbol} />
+      <GenePlot
+        accession={accession}
+        kwargs={kwargs}
+        stored={stored !== null}
+        geneId={geneId}
+        symbol={symbol}
+      />
     </div>
   );
 }
@@ -253,18 +293,21 @@ function Stats({
 
 function GenePlot({
   accession,
-  comparison,
+  kwargs,
+  stored,
   geneId,
   symbol,
 }: {
   accession: string;
-  comparison: Comparison;
+  kwargs: CompareKwargs;
+  /** Whether the numbers above come from a stored result, so they show without Python. */
+  stored: boolean;
   geneId: string;
   symbol: string;
 }) {
   const call = usePythonCall<GeneResult>(accession, "gene", {
     gene_id: geneId,
-    comparison: comparison.kwargs,
+    comparison: kwargs,
   });
   const python = usePythonStatus();
   const ready = call.status === "ready" ? call.value : null;
@@ -287,8 +330,8 @@ function GenePlot({
         {call.pythonDown ? (
           <>
             <p>
-              Python couldn't load, so this plot can't be drawn. The numbers above come from the
-              stored results.
+              Python couldn't load, so this plot can't be drawn.
+              {stored && " The numbers above come from the stored results."}
             </p>
             <p className="mt-1 text-ink-2">{python.detail}</p>
           </>
@@ -302,7 +345,7 @@ function GenePlot({
       <EChart
         option={chart.option}
         height={PLOT_HEIGHT}
-        label={`${symbol} log2 expression in each ${comparison.kwargs.group_a} and ${comparison.kwargs.group_b} sample`}
+        label={`${symbol} log2 expression in each ${kwargs.group_a} and ${kwargs.group_b} sample`}
         data-testid="gene-plot"
         data-values={chart.values}
       />
@@ -326,7 +369,7 @@ function GenePlot({
     );
   }
 
-  const paired = comparison.kwargs.paired;
+  const paired = kwargs.paired;
   return (
     <Figure
       title={`${symbol} in each sample.`}

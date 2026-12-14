@@ -51,6 +51,23 @@ test("the report follows the Compare settings", async ({ page }) => {
   await expect(methods).toContainText("recalculated in the browser", { timeout: 60_000 });
 });
 
+test("the report lists left-out samples and uses the recalculated results", async ({ page }) => {
+  await page.goto(`${REPORT}?out=GSM254642`);
+  const report = page.getByTestId("report");
+  await expect(report).toContainText("549", { timeout: 90_000 });
+  const did = report.locator("section", {
+    has: page.getByRole("heading", { name: "What I did" }),
+  });
+  await expect(did).toContainText("Left out");
+  await expect(did).toContainText("GSM254642");
+  const methods = page.getByTestId("methods");
+  await expect(methods).toContainText("GSM254642");
+  await expect(methods).toContainText(
+    "The comparison and its gene sets were recalculated in the browser",
+    { timeout: 60_000 },
+  );
+});
+
 test("printing hides the app around the report", async ({ page }) => {
   await page.goto(REPORT);
   await expect(page.getByTestId("methods")).toBeVisible();

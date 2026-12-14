@@ -1,6 +1,5 @@
 import { type CsvField, toCsv } from "../csv";
-import type { Manifest } from "../data/bundle";
-import type { Comparison } from "../data/results";
+import type { CompareKwargs, Manifest } from "../data/bundle";
 import type { PcaResult, QcResult, Samples } from "../data/types";
 import { formatCount, listText } from "../format";
 import type { Direction } from "../settings";
@@ -10,14 +9,17 @@ import type { Direction } from "../settings";
 
 export interface MethodsInput {
   manifest: Manifest;
-  comparison: Comparison;
+  comparison: { kwargs: CompareKwargs };
   /** Complete pairs in a paired comparison; null when unpaired. */
   pairs: number | null;
   fdr: number;
   log2fc: number;
   fold: number;
-  /** Python's versions in the browser, when it recalculated the gene sets; else null. */
+  /** Python's versions in the browser, when it recalculated the comparison or its gene sets;
+   *  else null. */
   browserPython: string | null;
+  /** Whether Python in the browser recalculated the comparison itself, not only its gene sets. */
+  comparisonInBrowser: boolean;
   /** Whether the browser's self-check matched the pipeline; null while unknown. */
   selfCheck: "passed" | "failed" | null;
 }
@@ -45,6 +47,7 @@ export function methodsText({
   log2fc,
   fold,
   browserPython,
+  comparisonInBrowser,
   selfCheck,
 }: MethodsInput): string {
   const prep = manifest.preparation;
@@ -82,7 +85,9 @@ export function methodsText({
   ];
   if (browserPython) {
     sentences.push(
-      `Gene sets at these cutoffs were recalculated in the browser with ${browserPython}.`,
+      comparisonInBrowser
+        ? `The comparison and its gene sets were recalculated in the browser with ${browserPython}.`
+        : `Gene sets at these cutoffs were recalculated in the browser with ${browserPython}.`,
     );
     if (selfCheck === "passed")
       sentences.push(
@@ -107,7 +112,8 @@ export function settingsJson({
   url,
 }: {
   manifest: Manifest;
-  comparison: Comparison;
+  /** The comparison's id, or its slug when it isn't stored. */
+  comparison: { id: string; kwargs: CompareKwargs };
   fdr: number;
   log2fc: number;
   fold: number;
