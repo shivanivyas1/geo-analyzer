@@ -309,7 +309,7 @@ function Results({
           <EChart
             option={histogram}
             height={300}
-            label="Histogram of the genes' p-values in 20 bins from 0 to 1"
+            label={`Histogram of the genes' p-values in ${result.p_histogram.counts.length} bins from 0 to 1`}
             data-testid="p-histogram"
           />
         </Figure>

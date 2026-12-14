@@ -195,7 +195,7 @@ function SampleMap({
           <EChart
             option={variance}
             height={220}
-            label="Bar chart of the share of variance each of the first ten components explains"
+            label={`Bar chart of the share of variance each of the first ${pca.variance_explained.length} components explains`}
           />
         </Figure>
         <AssociationTable pca={pca} traits={traits} />

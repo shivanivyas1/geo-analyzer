@@ -52,13 +52,14 @@ export function methodsText({
 }: MethodsInput): string {
   const prep = manifest.preparation;
   const { trait, group_a: a, group_b: b, subset, paired, excluded } = comparison.kwargs;
-  const among = Object.values(subset ?? {})
-    .map((value) => `, among ${value} samples only`)
-    .join("");
-  const leftOut =
-    excluded.length > 0
-      ? `, leaving out ${excluded.length === 1 ? "sample" : "samples"} ${listText(excluded)}`
-      : "";
+  // Which samples the comparison used, when not every sample of the two groups.
+  const scope = [
+    ...Object.values(subset ?? {}).map((value) => `used only ${value} samples`),
+    ...(excluded.length > 0
+      ? [`left out ${excluded.length === 1 ? "sample" : "samples"} ${listText(excluded)}`]
+      : []),
+  ];
+  const { min_size: smallest, max_size: largest } = manifest.gene_sets;
   const test = paired ? `a paired t-test on ${pairs ?? "the"} complete pairs` : "Welch's t-test";
   const collapse =
     COLLAPSE[prep.collapse_method] ?? `probes for one gene were combined (${prep.collapse_method})`;
@@ -77,10 +78,14 @@ export function methodsText({
     prep.log_scale.transformed
       ? "Values were log2-transformed."
       : "Values were already on a log2 scale and were used as given.",
-    `Probes were mapped to genes with the ${prep.annotation_file.title} annotation (${prep.annotation_file.date}); probes matching no gene or several genes were set aside, and ${collapse}, giving ${formatCount(manifest.n_genes)} genes.`,
-    `For each gene, ${b} and ${a} samples (${trait})${among}${leftOut} were compared with ${test}; the log2 fold change is the mean log2 expression in ${b} minus that in ${a}, and p-values were adjusted across genes with the Benjamini–Hochberg method (FDR).`,
+    `Probes were mapped to genes with the ${prep.annotation_file.title} annotation (${prep.annotation_file.date}); control probes and probes matching no gene or several genes were set aside, and ${collapse}, giving ${formatCount(manifest.n_genes)} genes.`,
+    `For each gene, ${b} and ${a} samples (${trait}) were compared with ${test}; the log2 fold change is the mean log2 expression of the ${b} samples minus that of the ${a} samples, and p-values were adjusted across genes with the Benjamini–Hochberg method (FDR).`,
+    ...(scope.length > 0 ? [`The comparison ${listText(scope)}.`] : []),
     `A gene counted as changed at FDR < ${fdr} and at least ${fold}-fold (|log2 fold change| ≥ ${Number(log2fc.toFixed(3))}).`,
     `Over-representation of the changed genes, and of those higher in each group, in the ${manifest.gene_sets.name} gene sets (version ${manifest.gene_sets.version}) was tested with a one-sided hypergeometric test against all tested genes, with Benjamini–Hochberg FDR across sets.`,
+    ...(smallest !== undefined && largest !== undefined
+      ? [`Only sets of ${smallest}–${largest} genes, counting tested genes, were tested.`]
+      : []),
     `Results were computed with ${listText(software)}.`,
   ];
   if (browserPython) {

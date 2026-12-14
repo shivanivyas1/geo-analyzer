@@ -42,7 +42,7 @@ python -m geo_analyzer export GSE10072 --out web/public/data/GSE10072   # the we
 
 `web/` is a React app. It draws the screens; every calculation runs in Python (this package) inside the browser, through Pyodide. The site is static, so GitHub Pages can host it.
 
-The demo has six steps. The link keeps every setting, so any view can be shared.
+The demo has six steps. The link keeps the analysis settings (comparison, left-out samples, cutoffs, map axes and colors, the open gene); table filters and sorting aren't kept.
 
 1. **Data:** the samples and their traits.
 2. **Quality:** each sample's spread of values; samples that correlate poorly with the others are flagged.

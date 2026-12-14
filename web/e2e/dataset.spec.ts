@@ -66,3 +66,21 @@ test("the sample table marks left-out samples", async ({ page }) => {
     "left out",
   );
 });
+
+test("a dataset with no stored comparisons still opens its steps", async ({ page, context }) => {
+  await context.route("**/data/GSE10072/manifest.json", async (route) => {
+    const response = await route.fetch();
+    const manifest = await response.json();
+    manifest.results = manifest.results.filter(
+      (record: { function: string }) => record.function === "qc" || record.function === "pca",
+    );
+    await route.fulfill({ response, json: manifest });
+  });
+  await page.goto("./#/GSE10072/data");
+  await expect(page.getByRole("heading", { level: 1, name: "Data" })).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Steps" })
+    .getByRole("link", { name: /Compare groups/ })
+    .click();
+  await expect(page.getByRole("main")).toContainText("GSE10072 has no stored comparisons.");
+});

@@ -77,6 +77,7 @@ test("printing hides the app around the report", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Print or save as PDF" })).toBeHidden();
   await expect(page.getByRole("button", { name: "Samples (CSV)" })).toBeHidden();
   await expect(page.getByTestId("methods")).toBeVisible();
+  await expect(page.getByTestId("volcano")).toBeVisible();
 });
 
 test("a gene-set file that can't load says so instead of loading forever", async ({

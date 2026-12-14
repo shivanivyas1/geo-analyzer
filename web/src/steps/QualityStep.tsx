@@ -124,7 +124,7 @@ function Correlations({ qc, samples, trait }: { qc: QcResult; samples?: Samples;
       caption={
         <>
           Each cell is the Pearson correlation between two samples, over every gene measured in
-          both; darker cells are more alike.{" "}
+          every sample; darker cells are more alike.{" "}
           {samples
             ? `Samples are grouped by ${trait}, so a group that differs from the rest shows as a block.`
             : "Samples are in the order of the dataset."}

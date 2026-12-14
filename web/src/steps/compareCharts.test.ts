@@ -22,7 +22,7 @@ const view = (overrides: Partial<CompareView> = {}): CompareView => ({
   ...overrides,
 });
 
-type Point = (number | string)[] | { value: (number | string)[] };
+type Point = (number | string)[] | { value: (number | string)[]; label?: { formatter: unknown } };
 type Mark = { xAxis?: number; yAxis?: number; label?: { formatter?: string } };
 type Chart = {
   series: { id?: string; data: Point[]; markLine?: { data: Mark[] } }[];
@@ -81,6 +81,20 @@ describe("volcanoOption", () => {
         moveOnMouseWheel: false,
         preventDefaultMouseMove: false,
       });
+    }
+  });
+
+  test("gene labels on the volcano are plain text, not templates", () => {
+    // ECharts reads "{a}" in a label string as the series name.
+    const genes = { ...GENES, gene_symbol: GENES.gene_symbol.map(() => "{a}") };
+    const option = chart(volcanoOption(view({ genes })));
+    const labels = option.series
+      .flatMap((series) => series.data)
+      .flatMap((point) => (Array.isArray(point) || !point.label ? [] : [point.label]));
+    expect(labels.length).toBeGreaterThan(0);
+    for (const label of labels) {
+      expect(typeof label.formatter).toBe("function");
+      expect((label.formatter as () => string)()).toBe("{a}");
     }
   });
 

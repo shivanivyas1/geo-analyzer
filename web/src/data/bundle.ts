@@ -51,6 +51,19 @@ export interface Preparation {
   smoking_by_tissue?: Record<string, Record<string, number>>;
 }
 
+/** The gene-set collection the pathways were tested against. */
+export interface ManifestGeneSets {
+  name: string;
+  version: string;
+  url: string;
+  license: string;
+  citation: string;
+  /** The smallest and largest sets tested, counting only tested genes. Bundles made before
+   *  M5 don't record them. */
+  min_size?: number;
+  max_size?: number;
+}
+
 /** manifest.json of a data bundle, as geo_analyzer.export writes it. */
 export interface Manifest {
   format_version: 3;
@@ -68,7 +81,7 @@ export interface Manifest {
   results: ResultRecord[];
   default_comparison: string | null;
   software: Record<string, string>;
-  gene_sets: { name: string; version: string; url: string; license: string; citation: string };
+  gene_sets: ManifestGeneSets;
   preparation: Preparation;
   citation: string | null;
 }

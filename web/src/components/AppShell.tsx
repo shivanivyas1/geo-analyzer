@@ -166,18 +166,16 @@ function usePrefetch(route: StepRoute) {
   const comparisonId = settings.comparison;
   useEffect(() => {
     if (!manifest) return;
-    const comparison = pickComparison(manifest, comparisonId);
-    const pathways = manifest.results
-      .filter((record) => record.function === "pathways" && record.id === comparison.id)
-      .map((record) => record.file);
-    prefetchJson(manifest.accession, [
-      "genes.json",
-      "samples.json",
-      "qc.json",
-      "pca.json",
-      comparison.file,
-      ...pathways,
-    ]);
+    const files = ["genes.json", "samples.json", "qc.json", "pca.json"];
+    // A dataset with no stored comparisons still has its other steps.
+    if (comparisons(manifest).length > 0) {
+      const comparison = pickComparison(manifest, comparisonId);
+      const pathways = manifest.results
+        .filter((record) => record.function === "pathways" && record.id === comparison.id)
+        .map((record) => record.file);
+      files.push(comparison.file, ...pathways);
+    }
+    prefetchJson(manifest.accession, files);
   }, [manifest, comparisonId]);
 }
 

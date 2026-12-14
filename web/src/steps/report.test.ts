@@ -176,3 +176,31 @@ test("methodsText says when the comparison itself was recalculated in the browse
     `Gene sets at these cutoffs were recalculated in the browser with ${browserPython}.`,
   );
 });
+
+test("methodsText names the control probes and the gene-set size window, and its asides end", () => {
+  const sized = {
+    ...MANIFEST,
+    gene_sets: { ...MANIFEST.gene_sets, min_size: 10, max_size: 500 },
+  } as Manifest;
+  const subset: Comparison = {
+    id: "current-vs-never-tumors",
+    file: "compare.current-vs-never-tumors.json",
+    kwargs: {
+      ...TUMOR_VS_NORMAL,
+      trait: "smoking",
+      group_a: "never",
+      group_b: "current",
+      subset: { tissue: "tumor" },
+      excluded: ["GSM1"],
+    },
+  };
+  const text = methodsText({ ...INPUT, manifest: sized, comparison: subset });
+  expect(text).toContain("control probes");
+  expect(text).toContain("sets of 10–500 genes");
+  expect(text).toContain("The comparison used only tumor samples and left out sample GSM1.");
+  expect(text).toContain(
+    "the log2 fold change is the mean log2 expression of the current samples minus that of the never samples",
+  );
+  expect(text).not.toContain(", among");
+  expect(methodsText(INPUT)).not.toContain("sets of 10–500 genes");
+});

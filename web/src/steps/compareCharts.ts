@@ -83,11 +83,13 @@ function geneScatter(
     data: members[id].map((gene) => {
       const value = [x(gene) ?? "-", y(gene) ?? "-"];
       if (!named.has(gene)) return value;
+      const symbol = genes.gene_symbol[gene];
       return {
         value,
         label: {
           show: true,
-          formatter: genes.gene_symbol[gene],
+          // A function, because ECharts reads a string as a template ("{a}" is the series).
+          formatter: () => symbol,
           // Outward, away from the crowded middle and the dashed lines.
           position: id === "up" ? "right" : "left",
           distance: 4,
