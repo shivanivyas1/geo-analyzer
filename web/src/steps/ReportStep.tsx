@@ -196,7 +196,13 @@ function Report({ accession, manifest }: { accession: string; manifest: Manifest
           ) : (
             !problem && <p className="mt-3 text-ink-2">Loading the results…</p>
           )}
-          <GeneSetFindings comparison={comparison} sets={sets} call={call} settings={settings} />
+          <GeneSetFindings
+            comparison={comparison}
+            sets={sets}
+            error={storedSets.error}
+            call={call}
+            settings={settings}
+          />
         </section>
 
         {result.data && genes.data && classes && (
@@ -318,16 +324,20 @@ function Findings({
 function GeneSetFindings({
   comparison,
   sets,
+  error,
   call,
   settings,
 }: {
   comparison: Comparison;
   sets: PathwaysResult | undefined;
+  /** Why the stored gene sets couldn't load, if they couldn't. */
+  error: string | undefined;
   call: PythonCall<PathwaysResult>;
   settings: Settings;
 }) {
   const { group_a: groupA, group_b: groupB } = comparison.kwargs;
   if (!sets) {
+    if (error) return <p className="mt-3 text-ink-2">Couldn't load the gene sets: {error}</p>;
     if (call.status === "error") {
       return (
         <p className="mt-3 text-ink-2">

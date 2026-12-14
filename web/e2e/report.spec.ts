@@ -61,6 +61,23 @@ test("printing hides the app around the report", async ({ page }) => {
   await expect(page.getByTestId("methods")).toBeVisible();
 });
 
+test("a gene-set file that can't load says so instead of loading forever", async ({
+  page,
+  context,
+}) => {
+  await context.route("**/data/GSE10072/pathways.tumor-vs-normal.json", (route) =>
+    route.fulfill({ status: 404, body: "" }),
+  );
+  await page.goto(REPORT);
+  const report = page.getByTestId("report");
+  await expect(report).toContainText("559");
+  await expect(report).toContainText(
+    "Couldn't load the gene sets: Couldn't load pathways.tumor-vs-normal.json (HTTP 404).",
+  );
+  await expect(report).not.toContainText("Loading the gene sets");
+  await expect(page.getByRole("button", { name: "Gene sets (CSV)" })).toBeDisabled();
+});
+
 test("a download waits for its table: without Python, other cutoffs have no gene sets to save", async ({
   page,
   context,
