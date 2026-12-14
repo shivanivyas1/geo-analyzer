@@ -10,7 +10,7 @@ import { usePythonStatus } from "../python";
 import { usePythonCall } from "../python/usePythonCall";
 import { parseHash, useSettings } from "../route";
 import { log2Cutoff, type Settings } from "../settings";
-import { classify, comparisonLabel, describeResults } from "../steps/compare";
+import { classify, comparisonLabel, describeResults, leftOutClause } from "../steps/compare";
 import { geneOption } from "../steps/geneChart";
 import { Alert } from "./Alert";
 import { EChart } from "./EChart";
@@ -190,7 +190,9 @@ function GeneDetails({
         {result.error &&
           (result.pythonDown ? (
             <Alert>
-              <p>Python couldn't load, so {label} can't be calculated.</p>
+              <p>
+                Python couldn't load, so {label} can't be calculated{leftOutClause(kwargs)}.
+              </p>
               <p className="mt-1 text-ink-2">{python.detail}</p>
             </Alert>
           ) : (

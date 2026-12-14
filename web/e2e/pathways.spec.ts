@@ -70,6 +70,20 @@ test("without Python, other cutoffs explain what's missing and offer the stored 
   await expect(page.getByTestId("pathways-summary")).toContainText("559");
 });
 
+test("without Python, a comparison that isn't stored offers the stored ones", async ({
+  page,
+  context,
+}) => {
+  await context.route("https://cdn.jsdelivr.net/**", (route) => route.abort());
+  await page.goto(`${PATHWAYS}?trait=sex&b=male&a=female&out=GSM254642`);
+  await expect(page.getByRole("alert")).toContainText(
+    "Python couldn't load, so the gene sets for sex: male vs female can't be tested with 1 sample left out.",
+    { timeout: 30_000 },
+  );
+  await page.getByRole("button", { name: "tissue: tumor vs normal", exact: true }).click();
+  await expect(page.getByTestId("pathways-summary")).toContainText("559");
+});
+
 test("on a phone the step fits the screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(PATHWAYS);

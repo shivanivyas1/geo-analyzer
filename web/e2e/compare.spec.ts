@@ -151,6 +151,22 @@ test("without Python, a comparison that isn't stored offers the stored ones", as
   await expect(page.getByTestId("change-summary")).toContainText("559 of 12,502");
 });
 
+test("without Python, a link with a sample left out says so, and a stored comparison puts it back", async ({
+  page,
+  context,
+}) => {
+  await context.route("https://cdn.jsdelivr.net/**", (route) => route.abort());
+  await page.goto(`${COMPARE}?out=GSM254642`);
+  // The stored comparison of the same name is offered below, so the message says what differs.
+  await expect(page.getByRole("alert")).toContainText(
+    "Python couldn't load, so tissue: tumor vs normal can't be calculated with 1 sample left out.",
+    { timeout: 30_000 },
+  );
+  await page.getByRole("button", { name: "tissue: tumor vs normal", exact: true }).click();
+  await expect(page.getByTestId("change-summary")).toContainText("559 of 12,502");
+  await expect(page.getByTestId("left-out-note")).toHaveCount(0);
+});
+
 test("once Python is ready, a recalculation takes at most 3 s", async ({ page }, testInfo) => {
   await page.goto(COMPARE);
   await expect(page.getByTestId("python-status")).toHaveText("✓ Browser matches pipeline", {

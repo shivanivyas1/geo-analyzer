@@ -119,6 +119,21 @@ test("without Python the panel keeps its numbers and explains the missing plot",
   });
 });
 
+test("without Python, a comparison with a sample left out says what can't be calculated", async ({
+  page,
+  context,
+}) => {
+  await context.route("https://cdn.jsdelivr.net/**", (route) => route.abort());
+  await page.goto("./#/GSE10072/compare?out=GSM254642&gene=6696");
+  const dialog = page.getByRole("dialog", { name: "SPP1" });
+  await expect(dialog.getByRole("alert").filter({ hasText: "can't be calculated" })).toContainText(
+    "Python couldn't load, so tissue: tumor vs normal can't be calculated with 1 sample left out.",
+    { timeout: 30_000 },
+  );
+  // Nothing in the panel is stored, so it doesn't claim stored numbers.
+  await expect(dialog).not.toContainText("The numbers above come from the stored results");
+});
+
 test("a damaged matrix download gives a clear error instead of a plot", async ({
   page,
   context,

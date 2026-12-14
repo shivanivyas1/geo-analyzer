@@ -61,6 +61,14 @@ export function comparisonLabel(kwargs: CompareKwargs): string {
   return label;
 }
 
+/** " with 2 samples left out", to end a sentence about a comparison; "" when none were. A
+ *  stored comparison has the same label as its versions with samples left out, so a message
+ *  about one of those needs this to say which it means. */
+export function leftOutClause(kwargs: CompareKwargs): string {
+  const n = kwargs.excluded.length;
+  return n === 0 ? "" : ` with ${n} ${n === 1 ? "sample" : "samples"} left out`;
+}
+
 /** Words for each gene's result: "higher in tumor", "higher in normal", "not changed", or
  *  "not tested: " and the reason Python gave. */
 export function describeResults(

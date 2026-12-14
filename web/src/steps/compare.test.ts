@@ -4,6 +4,7 @@ import {
   comparisonLabel,
   countChanged,
   labelGenes,
+  leftOutClause,
   pCutoff,
   resultsCsv,
 } from "./compare";
@@ -46,6 +47,14 @@ test("comparisonLabel names the groups, pairing and subset", () => {
       excluded: [],
     }),
   ).toBe("smoking: current vs never, tumor samples only");
+});
+
+test("leftOutClause says how many samples were left out, for the end of a sentence", () => {
+  expect(leftOutClause(TUMOR_VS_NORMAL)).toBe("");
+  expect(leftOutClause({ ...TUMOR_VS_NORMAL, excluded: ["GSM1"] })).toBe(" with 1 sample left out");
+  expect(leftOutClause({ ...TUMOR_VS_NORMAL, excluded: ["GSM1", "GSM2"] })).toBe(
+    " with 2 samples left out",
+  );
 });
 
 test("resultsCsv has a line per gene, untested ones included, with the result at the cutoffs", () => {

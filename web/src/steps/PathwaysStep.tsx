@@ -16,7 +16,7 @@ import { usePythonStatus } from "../python";
 import { toHash, useSettings } from "../route";
 import { type Direction, log2Cutoff, type Settings } from "../settings";
 import { useLast } from "../useLast";
-import { comparisonLabel } from "./compare";
+import { comparisonLabel, leftOutClause } from "./compare";
 import { downloadName } from "./fileNames";
 import {
   pathwaysCsv,
@@ -114,7 +114,7 @@ function GeneSets({ accession, manifest }: { accession: string; manifest: Manife
       outcome = (
         <StoredChoices
           manifest={manifest}
-          message={`Python couldn't load, so the gene sets for ${label} can't be tested.`}
+          message={`Python couldn't load, so the gene sets for ${label} can't be tested${leftOutClause(resolved.kwargs)}.`}
           change={change}
         />
       );

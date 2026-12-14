@@ -25,7 +25,7 @@ import { usePythonStatus } from "../python";
 import { useSelfCheck } from "../python/selfCheck";
 import { useSettings } from "../route";
 import { log2Cutoff, type Settings } from "../settings";
-import { classify, comparisonLabel, countChanged, resultsCsv } from "./compare";
+import { classify, comparisonLabel, countChanged, leftOutClause, resultsCsv } from "./compare";
 import { volcanoOption } from "./compareCharts";
 import { downloadName } from "./fileNames";
 import { pathwaysCsv, setLabel } from "./pathways";
@@ -226,7 +226,7 @@ function Report({ accession, manifest }: { accession: string; manifest: Manifest
         <div className="print:hidden">
           <StoredChoices
             manifest={manifest}
-            message={`Python couldn't load, so ${label} can't be calculated for this report.`}
+            message={`Python couldn't load, so ${label} can't be calculated${leftOutClause(kwargs)} for this report.`}
             change={change}
           />
         </div>

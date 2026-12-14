@@ -109,3 +109,20 @@ test("a download waits for its table: without Python, other cutoffs have no gene
   await expect(page.getByRole("button", { name: "Gene sets (CSV)" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "All genes (CSV)" })).toBeEnabled();
 });
+
+test("without Python, a report with a sample left out says why it's empty and offers the stored comparisons", async ({
+  page,
+  context,
+}) => {
+  await context.route("https://cdn.jsdelivr.net/**", (route) => route.abort());
+  await page.goto(`${REPORT}?out=GSM254642`);
+  await expect(page.getByRole("alert")).toContainText(
+    "Python couldn't load, so tissue: tumor vs normal can't be calculated with 1 sample left out for this report.",
+    { timeout: 30_000 },
+  );
+  await expect(page.getByRole("button", { name: "All genes (CSV)" })).toBeDisabled();
+  await page.getByRole("button", { name: "tissue: tumor vs normal", exact: true }).click();
+  const report = page.getByTestId("report");
+  await expect(report).toContainText("559");
+  await expect(report).not.toContainText("Left out");
+});

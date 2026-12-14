@@ -23,7 +23,14 @@ import { FDR_CHOICES, FOLD_CHOICES, log2Cutoff, type Settings } from "../setting
 import { type Cell, filterRows, pageOf, type SortDirection, sortRows } from "../table";
 import { useLast } from "../useLast";
 import { ComparisonPicker } from "./ComparisonPicker";
-import { classify, comparisonLabel, countChanged, describeResults, resultsCsv } from "./compare";
+import {
+  classify,
+  comparisonLabel,
+  countChanged,
+  describeResults,
+  leftOutClause,
+  resultsCsv,
+} from "./compare";
 import {
   type CompareView,
   heatmapOption,
@@ -78,7 +85,7 @@ function CompareGroups({ accession, manifest }: { accession: string; manifest: M
     outcome = result.pythonDown ? (
       <StoredChoices
         manifest={manifest}
-        message={`Python couldn't load, so ${label} can't be calculated.`}
+        message={`Python couldn't load, so ${label} can't be calculated${leftOutClause(resolved.kwargs)}.`}
         change={change}
       />
     ) : (
