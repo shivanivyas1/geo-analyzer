@@ -10,6 +10,9 @@ export default defineConfig({
   testDir: "e2e",
   timeout: 90_000,
   retries: process.env.CI ? 1 : 0,
+  // One line per test as it finishes, in CI too (where the default is a dot per test), so a
+  // log that is cut short still says which tests failed.
+  reporter: "list",
   use: { baseURL: externalUrl ?? localUrl },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
