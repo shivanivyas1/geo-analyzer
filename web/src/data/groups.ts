@@ -1,3 +1,4 @@
+import { LEVEL_ORDER } from "../colors";
 import type { Groups } from "../settings";
 import type { Manifest } from "./bundle";
 import type { Samples } from "./types";
@@ -6,11 +7,14 @@ import type { Samples } from "./types";
 
 const NATURAL = new Intl.Collator("en", { numeric: true });
 
-/** The trait's values, each once, in natural order ("IA", "IB", "IIA"). */
+/** The trait's values, each once: in the trait's usual order when it has one (the sample map's
+ *  order), then the rest in natural order ("IA", "IB", "IIA"). */
 export function traitLevels(samples: Samples, trait: string): string[] {
   const levels = new Set<string>();
   for (const value of samples[trait] ?? []) if (typeof value === "string") levels.add(value);
-  return [...levels].sort(NATURAL.compare);
+  const usual = LEVEL_ORDER[trait] ?? [];
+  const rank = (level: string) => (usual.includes(level) ? usual.indexOf(level) : usual.length);
+  return [...levels].sort((a, b) => rank(a) - rank(b) || NATURAL.compare(a, b));
 }
 
 /** The traits a comparison can use: those whose values are groups (text), with at least two. */

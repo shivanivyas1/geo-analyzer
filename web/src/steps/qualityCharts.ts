@@ -18,13 +18,21 @@ const QUARTILES = ["min", "q1", "median", "q3", "max"] as const;
 
 /** One box per sample, in dataset order: q1 to q3, a line at the median, whiskers to the min
  *  and max. Flagged samples get an ink outline. Every number comes from qc.json. */
-export function boxplotOption(qc: QcResult): EChartsCoreOption {
-  const data = qc.sample_id.map((_, i) => ({
-    value: QUARTILES.map((key) => qc[key][i] ?? Number.NaN),
-    itemStyle: qc.outlier[i]
-      ? { color: SIDE, borderColor: INK, borderWidth: 1.5 }
-      : { color: SIDE, borderColor: INK_3, borderWidth: 1 },
-  }));
+export function boxplotOption(
+  qc: QcResult,
+  leftOut: ReadonlySet<string> = new Set(),
+): EChartsCoreOption {
+  const data = qc.sample_id.map((id, i) => {
+    const outline = qc.outlier[i]
+      ? { borderColor: INK, borderWidth: 1.5 }
+      : { borderColor: INK_3, borderWidth: 1 };
+    // A left-out sample is drawn hollow, with a dashed outline.
+    const fill = leftOut.has(id) ? { color: "#FFFFFF", borderType: "dashed" } : { color: SIDE };
+    return {
+      value: QUARTILES.map((key) => qc[key][i] ?? Number.NaN),
+      itemStyle: { ...fill, ...outline },
+    };
+  });
   return {
     ...BASE_OPTION,
     grid: { left: 52, right: 8, top: 12, bottom: 12 },
@@ -48,7 +56,8 @@ export function boxplotOption(qc: QcResult): EChartsCoreOption {
     tooltip: {
       ...TOOLTIP,
       trigger: "item",
-      formatter: ({ dataIndex }: { dataIndex: number }) => sampleTooltip(qc, dataIndex),
+      formatter: ({ dataIndex }: { dataIndex: number }) =>
+        sampleTooltip(qc, dataIndex, leftOut.has(qc.sample_id[dataIndex])),
     },
     series: [
       {
@@ -160,7 +169,13 @@ export function correlationOption(
 }
 
 /** The box plot's tooltip for sample i. */
-export function sampleTooltip(qc: QcResult, i: number): string {
+export function sampleTooltip(qc: QcResult, i: number, leftOut = false): string {
+  const flagged = qc.outlier[i] ? "Flagged as a possible outlier" : null;
+  const note = leftOut
+    ? flagged
+      ? `${flagged}; left out of the later steps`
+      : "Left out of the later steps"
+    : (flagged ?? undefined);
   return tooltipHtml({
     title: qc.sample_id[i],
     rows: [
@@ -169,6 +184,6 @@ export function sampleTooltip(qc: QcResult, i: number): string {
       ["Range", `${formatFixed(qc.min[i])} to ${formatFixed(qc.max[i])}`],
       ["Median correlation", formatFixed(qc.median_correlation[i], 3)],
     ],
-    note: qc.outlier[i] ? "Flagged as a possible outlier" : undefined,
+    note,
   });
 }

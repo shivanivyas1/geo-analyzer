@@ -1,5 +1,6 @@
 import { hasNavigated } from "../route";
 import { STEPS, type Step } from "../steps/steps";
+import { LeftOutNote } from "./LeftOutNote";
 
 /** Moves focus to a step's heading after a navigation, so keyboard and screen-reader users
  *  land on the new step. On the first page load focus stays where the browser put it. */
@@ -23,6 +24,7 @@ export function StepHeader({ step }: { step: Step }) {
         {step.title}
       </h1>
       <p className="font-serif text-lg text-ink-2">{step.question}</p>
+      <LeftOutNote />
     </header>
   );
 }

@@ -21,7 +21,10 @@ const qc: QcResult = {
 };
 
 type BoxSeries = {
-  data: { value: number[]; itemStyle: { borderColor: string; borderWidth: number } }[];
+  data: {
+    value: number[];
+    itemStyle: { color: string; borderColor: string; borderWidth: number; borderType?: string };
+  }[];
 };
 type HeatOption = {
   series: { data: unknown[] }[];
@@ -36,6 +39,21 @@ describe("boxplotOption", () => {
     expect(series.data[1].itemStyle).toMatchObject({ borderColor: INK, borderWidth: 1.5 });
     expect(series.data[0].itemStyle.borderColor).not.toBe(INK);
   });
+  test("left-out samples are drawn hollow with a dashed outline", () => {
+    const [series] = (boxplotOption(qc, new Set(["s2"])) as { series: BoxSeries[] }).series;
+    expect(series.data[1].itemStyle).toMatchObject({
+      color: "#FFFFFF",
+      borderType: "dashed",
+      borderColor: INK,
+    });
+    expect(series.data[0].itemStyle).not.toHaveProperty("borderType");
+  });
+});
+
+test("the sample tooltip says when a sample is left out", () => {
+  expect(sampleTooltip(qc, 1, true)).toContain("Flagged as a possible outlier; left out");
+  expect(sampleTooltip(qc, 0, true)).toContain("Left out of the later steps");
+  expect(sampleTooltip(qc, 0)).not.toContain("eft out");
 });
 
 describe("correlationOption", () => {

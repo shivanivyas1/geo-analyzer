@@ -328,3 +328,34 @@ test.describe("on a touch screen", () => {
       .toBeGreaterThan(before + 100);
   });
 });
+
+test("a left-out sample can be put back from any step", async ({ page }) => {
+  await page.goto(`${COMPARE}?out=GSM254642`);
+  await expect(page.getByTestId("change-summary")).toContainText("549 of 12,502", {
+    timeout: 90_000,
+  });
+  await page.getByRole("button", { name: "Put GSM254642 back" }).click();
+  await expect(page.getByTestId("change-summary")).toContainText("559 of 12,502");
+  await expect(page).toHaveURL(/compare$/);
+});
+
+test("a link leaving out unknown samples ignores them and says so", async ({ page }) => {
+  await page.goto(`${COMPARE}?out=GSM999`);
+  await expect(page.getByTestId("left-out-note")).toContainText(
+    "GSM999 isn't in GSE10072, so it wasn't left out.",
+  );
+  await expect(page.getByTestId("change-summary")).toContainText("559 of 12,502");
+});
+
+test("leaving out samples until a group is too small shows Python's message", async ({ page }) => {
+  await page.goto(`${COMPARE}?trait=stage&b=IV&a=IIIB&out=GSM254635&out=GSM254636&out=GSM254657`);
+  await expect(page.getByRole("alert")).toContainText(
+    "Only 2 samples have stage = IIIB; at least 3 are needed.",
+    { timeout: 90_000 },
+  );
+  await expect(page.getByLabel("Group A")).toHaveValue("IIIB");
+  await page.getByRole("button", { name: "Put all back" }).click();
+  await expect(page.getByTestId("change-summary")).toContainText("12,502 tested genes", {
+    timeout: 90_000,
+  });
+});

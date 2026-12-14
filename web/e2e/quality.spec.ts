@@ -28,3 +28,37 @@ test("if the Quality step's code can't be downloaded, the page says so and other
   await steps.getByRole("link", { name: /Data/ }).click();
   await expect(page.getByTestId("dataset-summary")).toContainText("12,502");
 });
+
+test("leaving out a flagged sample recalculates Compare without it", async ({ page }) => {
+  await page.goto("./#/GSE10072/quality");
+  await page.getByRole("checkbox", { name: "Leave out GSM254642" }).check();
+  await expect(page).toHaveURL(/quality\?out=GSM254642$/);
+  await expect(page.getByTestId("left-out-note")).toContainText("Left out: GSM254642");
+  await page
+    .getByRole("navigation", { name: "Steps" })
+    .getByRole("link", { name: /Compare groups/ })
+    .click();
+  await expect(page.getByTestId("change-summary")).toContainText("549 of 12,502", {
+    timeout: 90_000,
+  });
+});
+
+test("any sample can be left out from the list below the table", async ({ page }) => {
+  await page.goto("./#/GSE10072/quality");
+  await page.getByLabel("Leave out another sample").selectOption({ label: "GSM254626 (normal)" });
+  await expect(page).toHaveURL(/out=GSM254626/);
+  await expect(page.getByTestId("left-out-note")).toContainText("GSM254626");
+  await expect(page.getByLabel("Leave out another sample")).not.toContainText("GSM254626");
+});
+
+test("without Python, leaving out is disabled and says why", async ({ page, context }) => {
+  await context.route("https://cdn.jsdelivr.net/**", (route) => route.abort());
+  await page.goto("./#/GSE10072/quality");
+  await expect(page.getByRole("checkbox", { name: "Leave out GSM254642" })).toBeDisabled({
+    timeout: 30_000,
+  });
+  await expect(page.getByLabel("Leave out another sample")).toBeDisabled();
+  await expect(
+    page.getByText("Leaving samples out needs Python, which couldn't load."),
+  ).toBeVisible();
+});

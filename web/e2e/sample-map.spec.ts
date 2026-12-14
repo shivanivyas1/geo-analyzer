@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 test("the sample map plots PC1 against PC2 colored by tissue", async ({ page }) => {
   await page.goto("./#/GSE10072/sample-map");
@@ -46,4 +46,56 @@ test("the trait table fits a laptop screen and its legend fits a phone", async (
   await page.setViewportSize({ width: 390, height: 844 });
   const legend = await page.getByText("FDRs below 0.05 are in bold.").boundingBox();
   expect((legend?.x ?? 0) + (legend?.width ?? Number.POSITIVE_INFINITY)).toBeLessThanOrEqual(390);
+});
+
+/** The page position of a dot of the sample map, read from its canvas: the first pixel in one
+ *  of the tissue colors. */
+async function aDot(page: Page): Promise<{ x: number; y: number }> {
+  const plot = page.getByTestId("pca-scatter");
+  await plot.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  const box = await plot.boundingBox();
+  const dot = await plot.evaluate((element) => {
+    const colors = [
+      [0xb8, 0x5c, 0x00],
+      [0x00, 0x8a, 0x7a],
+    ];
+    for (const canvas of element.querySelectorAll("canvas")) {
+      const context = canvas.getContext("2d");
+      if (!context) continue;
+      const { width, height } = canvas;
+      const pixels = context.getImageData(0, 0, width, height).data;
+      const scale = width / canvas.getBoundingClientRect().width;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const match = colors.some(
+          ([r, g, b]) =>
+            pixels[i + 3] === 255 &&
+            Math.abs(pixels[i] - r) < 3 &&
+            Math.abs(pixels[i + 1] - g) < 3 &&
+            Math.abs(pixels[i + 2] - b) < 3,
+        );
+        if (match) {
+          const p = i / 4;
+          return { x: (p % width) / scale, y: Math.floor(p / width) / scale };
+        }
+      }
+    }
+    return null;
+  });
+  if (!box || !dot) throw new Error("no dot found");
+  return { x: box.x + dot.x + 1, y: box.y + dot.y + 2 };
+}
+
+test("selecting a dot shows the sample and can leave it out", async ({ page }) => {
+  await page.goto("./#/GSE10072/sample-map");
+  const plot = page.getByTestId("pca-scatter");
+  await expect(plot).toHaveAttribute("data-samples", "107");
+  const dot = await aDot(page);
+  await page.mouse.click(dot.x, dot.y);
+  const card = page.getByRole("region", { name: "Selected sample" });
+  await expect(card).toContainText(/GSM\d+/);
+  const id = await card.getAttribute("data-sample");
+  await card.getByRole("button", { name: `Leave out ${id}` }).click();
+  await expect(page).toHaveURL(new RegExp(`out=${id}`));
+  await expect(plot).toHaveAttribute("data-samples", "106", { timeout: 90_000 });
+  await expect(page.getByTestId("left-out-note")).toContainText(String(id));
 });

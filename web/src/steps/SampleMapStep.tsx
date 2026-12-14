@@ -1,17 +1,24 @@
-import { useId, useMemo } from "react";
+import { type ReactNode, useId, useMemo, useState } from "react";
 import { type TraitScale, traitScale } from "../colors";
 import { Alert } from "../components/Alert";
-import { EChart } from "../components/EChart";
+import { BUTTON } from "../components/controls";
+import { EChart, type ItemClick } from "../components/EChart";
 import { Figure } from "../components/Figure";
 import { InlineSelect, SENTENCE } from "../components/InlineSelect";
+import { Recalculating } from "../components/Recalculating";
 import { StepHeader } from "../components/StepHeader";
 import { type Manifest, useManifest } from "../data/bundle";
+import { knownOut } from "../data/comparison";
 import { useJson } from "../data/results";
 import { traitValues } from "../data/samples";
 import type { PcaResult, Samples } from "../data/types";
+import { useResult } from "../data/useResult";
 import { formatCount, formatFixed, formatP } from "../format";
+import { usePythonStatus } from "../python";
 import { useSettings } from "../route";
+import { addOut } from "../settings";
 import type { Cell } from "../table";
+import { useLast } from "../useLast";
 import {
   ASSOCIATION_PCS,
   associationRows,
@@ -25,19 +32,44 @@ const PC_LABELS = Array.from({ length: ASSOCIATION_PCS }, (_, i) => `PC${i + 1}`
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const formatNumber = (x: number) => (Number.isInteger(x) ? formatCount(x) : formatFixed(x, 1));
 
-/** Step 3: which samples look alike? Everything here is precomputed (pca.json), so it shows
- *  at once, with or without Python. */
+/** Step 3: which samples look alike? The map of all samples is precomputed (pca.json), so it
+ *  shows at once, with or without Python; with samples left out, Python recalculates it. */
 export function SampleMapStep({ accession }: { accession: string }) {
   const { manifest, error } = useManifest(accession);
-  const pca = useJson<PcaResult>(accession, "pca.json");
+  const [settings] = useSettings();
   const samples = useJson<Samples>(accession, "samples.json");
-  const problem = error ?? pca.error ?? samples.error;
+  const leaving = settings.out.length > 0;
+  const known = leaving && samples.data ? knownOut(settings.out, samples.data) : [];
+  const ready = !leaving || samples.data !== undefined;
+  const pca = useResult<PcaResult>(
+    accession,
+    ready && known.length === 0 ? "pca.json" : null,
+    known.length > 0 ? { name: "pca", kwargs: { excluded: known } } : null,
+  );
+  const key = JSON.stringify(known);
+  const shown = useLast(pca.data, key);
+  const problem = error ?? samples.error;
+  let status: ReactNode = null;
+  if (pca.error && pca.pythonDown)
+    status = (
+      <Alert>
+        Python couldn't load, so the sample map can't be recalculated without the left-out samples.
+        Put them back to see the stored map.
+      </Alert>
+    );
+  else if (pca.error) status = <Alert>Couldn't make the sample map: {pca.error}</Alert>;
+  else if (pca.waiting && known.length > 0)
+    status = <Recalculating what="the sample map without the left-out samples" />;
+  const stale = !pca.error && pca.data === undefined && shown !== undefined;
   return (
     <>
       <StepHeader step={stepById("sample-map")} />
       {problem && <Alert>Couldn't load the sample map: {problem}</Alert>}
-      {!problem && manifest && pca.data && samples.data && (
-        <SampleMap manifest={manifest} pca={pca.data} samples={samples.data} />
+      {!problem && status && <div className="mb-8">{status}</div>}
+      {!problem && !pca.error && manifest && shown && samples.data && (
+        <div className={stale ? "opacity-50" : undefined} aria-busy={stale || undefined}>
+          <SampleMap manifest={manifest} pca={shown} samples={samples.data} />
+        </div>
       )}
     </>
   );
@@ -68,6 +100,11 @@ function SampleMap({
     [pca, samples, pcX, pcY, trait, scale, traits],
   );
   const variance = useMemo(() => varianceOption(pca, pcX, pcY), [pca, pcX, pcY]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const selectDot = ({ value }: ItemClick) => {
+    const index = Array.isArray(value) ? value[2] : undefined;
+    if (typeof index === "number") setSelected(pca.sample_id[index] ?? null);
+  };
 
   const pcOptions = Array.from({ length: pcs }, (_, i) => ({
     value: String(i + 1),
@@ -119,7 +156,9 @@ function SampleMap({
             among the samples, PC2 the next most, and so on.{" "}
             {scale.kind === "range"
               ? `Colors show ${trait}, from light (lowest) to dark (highest).`
-              : `Colors show ${trait}.`}
+              : `Colors show ${trait}.`}{" "}
+            Select a dot to see its sample and leave it out; with a keyboard, the Quality step lists
+            every sample.
           </>
         }
       >
@@ -132,7 +171,20 @@ function SampleMap({
           data-x={pcX}
           data-y={pcY}
           data-trait={trait}
+          data-samples={pca.sample_id.length}
+          onItemClick={selectDot}
         />
+        {selected && pca.sample_id.includes(selected) && (
+          <SampleCard
+            id={selected}
+            samples={samples}
+            traits={traits}
+            onLeaveOut={() => {
+              change({ out: addOut(knownOut(settings.out, samples), selected) });
+              setSelected(null);
+            }}
+          />
+        )}
       </Figure>
 
       <div className="grid grid-cols-1 items-start gap-12 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] xl:gap-10">
@@ -149,6 +201,54 @@ function SampleMap({
         <AssociationTable pca={pca} traits={traits} />
       </div>
     </div>
+  );
+}
+
+/** The selected dot's sample: its traits, and a button that leaves it out. */
+function SampleCard({
+  id,
+  samples,
+  traits,
+  onLeaveOut,
+}: {
+  id: string;
+  samples: Samples;
+  traits: string[];
+  onLeaveOut: () => void;
+}) {
+  const python = usePythonStatus();
+  const row = samples.sample_id.indexOf(id);
+  const fields = ["patient_id", ...traits].filter((key) => samples[key] !== undefined);
+  const label = (key: string) => (key === "patient_id" ? "Patient" : capitalize(key));
+  return (
+    <section
+      aria-label="Selected sample"
+      data-sample={id}
+      className="mt-4 max-w-xl rounded-r-ctl border-l-2 border-ink bg-side px-4 py-3"
+    >
+      <p className="font-semibold text-ink">{id}</p>
+      <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-5 gap-y-0.5 text-[14.5px]">
+        {fields.map((key) => (
+          <div key={key} className="contents">
+            <dt className="text-ink-2">{label(key)}</dt>
+            <dd className="text-ink">{samples[key]?.[row] ?? "unknown"}</dd>
+          </div>
+        ))}
+      </dl>
+      <button
+        type="button"
+        onClick={onLeaveOut}
+        disabled={python.state === "error"}
+        className={`mt-3 ${BUTTON}`}
+      >
+        Leave out {id}
+      </button>
+      {python.state === "error" && (
+        <p className="mt-1.5 text-[14px] text-ink-2">
+          Leaving samples out needs Python, which couldn't load.
+        </p>
+      )}
+    </section>
   );
 }
 

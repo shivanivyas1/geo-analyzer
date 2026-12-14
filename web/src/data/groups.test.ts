@@ -11,6 +11,10 @@ test("traitLevels sorts stages naturally", () => {
   expect(traitLevels(S, "sex")).toEqual(["female", "male"]);
 });
 
+test("traitLevels follows the usual order of a known trait, as the sample map does", () => {
+  expect(traitLevels(S, "smoking")).toEqual(["never", "current"]);
+});
+
 test("levelCounts counts only the kept samples", () => {
   expect(levelCounts(S, "tissue", keptRows(S, ["s1"], null))).toEqual(
     new Map([

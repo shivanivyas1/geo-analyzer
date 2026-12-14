@@ -26,8 +26,8 @@ use([
   CanvasRenderer,
 ]);
 
-/** Which data item was clicked: its series' id and its place in that series' data. */
-export type ItemClick = { seriesId?: string; dataIndex: number };
+/** Which data item was clicked: its series' id, its place in that series' data, and its value. */
+export type ItemClick = { seriesId?: string; dataIndex: number; value?: unknown };
 
 type Props = {
   option: EChartsCoreOption;
@@ -56,7 +56,11 @@ export function EChart({ option, height, label, onItemClick, ...rest }: Props) {
     chart.current = instance;
     instance.on("click", (params) => {
       if (params.componentType !== "series" || typeof params.dataIndex !== "number") return;
-      click.current?.({ seriesId: params.seriesId, dataIndex: params.dataIndex });
+      click.current?.({
+        seriesId: params.seriesId,
+        dataIndex: params.dataIndex,
+        value: params.value,
+      });
     });
     const observer = new ResizeObserver(() => instance.resize());
     observer.observe(element);

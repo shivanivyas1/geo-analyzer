@@ -58,3 +58,11 @@ test("the Data step shows how probes became genes", async ({ page }) => {
   }
   await expect(page.getByTestId("validation")).toContainText("No warnings");
 });
+
+test("the sample table marks left-out samples", async ({ page }) => {
+  await page.goto("./#/GSE10072/data?out=GSM254642");
+  await page.getByLabel("Filter samples").fill("GSM254642");
+  await expect(page.getByTestId("sample-table").locator("tbody tr").first()).toContainText(
+    "left out",
+  );
+});

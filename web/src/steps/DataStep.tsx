@@ -9,6 +9,7 @@ import { type Manifest, type Preparation, useManifest } from "../data/bundle";
 import { useJson } from "../data/results";
 import type { Samples } from "../data/types";
 import { formatCount } from "../format";
+import { useSettings } from "../route";
 import { type Cell, filterRows, pageOf, type SortDirection, sortRows } from "../table";
 import { stepById } from "./steps";
 
@@ -303,6 +304,8 @@ function SampleTable({ accession }: { accession: string }) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<{ key: string; direction: SortDirection } | null>(null);
   const [page, setPage] = useState(1);
+  const [settings] = useSettings();
+  const leftOut = new Set(settings.out);
 
   const rows = useMemo(() => (samples ? rowsOf(samples) : []), [samples]);
   const columns = SAMPLE_COLUMNS.filter(({ key }) => samples && key in samples);
@@ -366,6 +369,11 @@ function SampleTable({ accession }: { accession: string }) {
                 {columns.map((column) => (
                   <td key={column.key} className={"numeric" in column ? "num" : ""}>
                     {row[column.key] ?? "—"}
+                    {column.key === "sample_id" && leftOut.has(String(row.sample_id)) && (
+                      <span className="ml-2 rounded-ctl border border-line-strong px-1.5 text-[12.5px] whitespace-nowrap text-ink-2">
+                        left out
+                      </span>
+                    )}
                   </td>
                 ))}
               </tr>
