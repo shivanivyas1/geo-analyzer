@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { formatCount, formatFixed, formatP, formatPercent, formatSigned } from "./format";
+import { formatCount, formatFixed, formatP, formatPercent, formatSigned, listText } from "./format";
 
 test.each([
   [0.687352027556015, "0.687"],
@@ -26,4 +26,11 @@ test("fixed values, percentages and counts", () => {
   expect(formatFixed(null)).toBe("—");
   expect(formatPercent(0.2729)).toBe("27.3%");
   expect(formatCount(12502)).toBe("12,502");
+});
+
+test("listText joins words with commas and a final and", () => {
+  expect(listText([])).toBe("");
+  expect(listText(["a"])).toBe("a");
+  expect(listText(["a", "b"])).toBe("a and b");
+  expect(listText(["a", "b", "c"])).toBe("a, b and c");
 });

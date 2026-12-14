@@ -54,3 +54,9 @@ export function formatPercent(fraction: number | null): string {
   if (missing(fraction)) return MISSING;
   return `${(fraction * 100).toFixed(1)}%`;
 }
+
+/** "a, b and c" */
+export function listText(items: readonly string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+}

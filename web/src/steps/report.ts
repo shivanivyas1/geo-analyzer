@@ -2,7 +2,7 @@ import { type CsvField, toCsv } from "../csv";
 import type { Manifest } from "../data/bundle";
 import type { Comparison } from "../data/results";
 import type { PcaResult, QcResult, Samples } from "../data/types";
-import { formatCount } from "../format";
+import { formatCount, listText } from "../format";
 import type { Direction } from "../settings";
 
 /** The Report step's text and files. Every number in them comes from Python's results or the
@@ -34,12 +34,6 @@ const SOFTWARE: [key: string, name: string][] = [
   ["scipy", "SciPy"],
 ];
 
-/** "a, b and c" */
-function list(items: string[]): string {
-  if (items.length <= 1) return items.join("");
-  return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
-}
-
 /** The methods as one paragraph, ready for a paper's methods section. */
 export function methodsText({
   manifest,
@@ -57,7 +51,7 @@ export function methodsText({
     .join("");
   const leftOut =
     excluded.length > 0
-      ? `, leaving out ${excluded.length === 1 ? "sample" : "samples"} ${list(excluded)}`
+      ? `, leaving out ${excluded.length === 1 ? "sample" : "samples"} ${listText(excluded)}`
       : "";
   const test = paired ? `a paired t-test on ${pairs ?? "the"} complete pairs` : "Welch's t-test";
   const collapse =
@@ -81,7 +75,7 @@ export function methodsText({
     `For each gene, ${b} and ${a} samples (${trait})${among}${leftOut} were compared with ${test}; the log2 fold change is the mean log2 expression in ${b} minus that in ${a}, and p-values were adjusted across genes with the Benjamini–Hochberg method (FDR).`,
     `A gene counted as changed at FDR < ${fdr} and at least ${fold}-fold (|log2 fold change| ≥ ${Number(log2fc.toFixed(3))}).`,
     `Over-representation of the changed genes, and of those higher in each group, in the ${manifest.gene_sets.name} gene sets (version ${manifest.gene_sets.version}) was tested with a one-sided hypergeometric test against all tested genes, with Benjamini–Hochberg FDR across sets.`,
-    `Results were computed with ${list(software)}.`,
+    `Results were computed with ${listText(software)}.`,
   ];
   if (browserPython) {
     sentences.push(
