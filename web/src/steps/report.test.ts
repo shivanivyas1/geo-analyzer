@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
 import type { Manifest } from "../data/bundle";
 import type { Comparison } from "../data/results";
-import type { QcResult, Samples } from "../data/types";
+import type { PcaResult, QcResult, Samples } from "../data/types";
 import { TUMOR_VS_NORMAL } from "./compare.fixture";
-import { methodsText, qualityCsv, samplesCsv, settingsJson } from "./report";
+import { methodsText, qualityCsv, samplesCsv, settingsJson, traitTestsCsv } from "./report";
 
 const MANIFEST = {
   accession: "GSE10072",
@@ -132,5 +132,24 @@ test("qualityCsv writes each sample's quartiles, median correlation and flag", (
   } as QcResult;
   expect(qualityCsv(qc)).toBe(
     "sample_id,min,q1,median,q3,max,median_correlation,flagged\nGSM1,3.5,6,7.25,8.5,15,0.88,true\n",
+  );
+});
+
+test("traitTestsCsv writes each trait's test against each component", () => {
+  const pca = {
+    sample_id: [],
+    scores: [],
+    variance_explained: [],
+    associations: {
+      trait: ["tissue", "age"],
+      pc: [1, 2],
+      test: ["kruskal", "spearman"],
+      statistic: [78.8, -0.25],
+      p: [6.7e-19, 0.01],
+      fdr: [1.6e-17, null],
+    },
+  } as PcaResult;
+  expect(traitTestsCsv(pca)).toBe(
+    "trait,pc,test,statistic,p,fdr\ntissue,1,Kruskal-Wallis,78.8,6.7e-19,1.6e-17\nage,2,Spearman,-0.25,0.01,\n",
   );
 });

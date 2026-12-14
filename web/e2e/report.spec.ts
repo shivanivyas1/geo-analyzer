@@ -23,6 +23,7 @@ test("each download holds its table", async ({ page }) => {
       "GSE10072_quality.csv",
       "sample_id,min,q1,median,q3,max,median_correlation,flagged",
     ],
+    ["Trait tests (CSV)", "GSE10072_trait_tests.csv", "trait,pc,test,statistic,p,fdr\ntissue,1,"],
     ["All genes (CSV)", "GSE10072_tumor-vs-normal_genes.csv", "gene_id,gene_symbol,"],
     [
       "Gene sets (CSV)",

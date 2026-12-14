@@ -1,7 +1,7 @@
 import { type CsvField, toCsv } from "../csv";
 import type { Manifest } from "../data/bundle";
 import type { Comparison } from "../data/results";
-import type { QcResult, Samples } from "../data/types";
+import type { PcaResult, QcResult, Samples } from "../data/types";
 import { formatCount } from "../format";
 import type { Direction } from "../settings";
 
@@ -143,6 +143,25 @@ export function qualityCsv(qc: QcResult): string {
     qc.max[i],
     qc.median_correlation[i],
     qc.outlier[i],
+  ]);
+  return toCsv(header, rows);
+}
+
+const TEST_NAMES: Record<string, string> = { kruskal: "Kruskal-Wallis", spearman: "Spearman" };
+
+/** The Sample map's trait table: each trait tested against each component's scores, with the
+ *  test's statistic (H for Kruskal-Wallis, rho for Spearman), its p-value, and its FDR across
+ *  all the tests. */
+export function traitTestsCsv(pca: PcaResult): string {
+  const tests = pca.associations;
+  const header = ["trait", "pc", "test", "statistic", "p", "fdr"];
+  const rows: CsvField[][] = tests.trait.map((trait, i) => [
+    trait,
+    tests.pc[i],
+    TEST_NAMES[tests.test[i]] ?? tests.test[i],
+    tests.statistic[i],
+    tests.p[i],
+    tests.fdr[i],
   ]);
   return toCsv(header, rows);
 }

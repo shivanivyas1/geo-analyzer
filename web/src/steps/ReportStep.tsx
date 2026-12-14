@@ -14,7 +14,14 @@ import {
   storedPathways,
   useJson,
 } from "../data/results";
-import type { CompareResult, Genes, PathwaysResult, QcResult, Samples } from "../data/types";
+import type {
+  CompareResult,
+  Genes,
+  PathwaysResult,
+  PcaResult,
+  QcResult,
+  Samples,
+} from "../data/types";
 import { formatCount, formatFixed } from "../format";
 import { usePythonStatus } from "../python";
 import { type PythonCall, usePythonCall } from "../python/usePythonCall";
@@ -23,7 +30,7 @@ import { log2Cutoff, type Settings } from "../settings";
 import { classify, comparisonLabel, countChanged, resultsCsv } from "./compare";
 import { volcanoOption } from "./compareCharts";
 import { pathwaysCsv, setLabel } from "./pathways";
-import { methodsText, qualityCsv, samplesCsv, settingsJson } from "./report";
+import { methodsText, qualityCsv, samplesCsv, settingsJson, traitTestsCsv } from "./report";
 import { stepById } from "./steps";
 
 const SET_FDR = 0.05;
@@ -54,6 +61,7 @@ function Report({ accession, manifest }: { accession: string; manifest: Manifest
   const log2fc = log2Cutoff(settings.fold);
   const samples = useJson<Samples>(accession, "samples.json");
   const qc = useJson<QcResult>(accession, "qc.json");
+  const pca = useJson<PcaResult>(accession, "pca.json");
   const genes = useJson<Genes>(accession, "genes.json");
   const result = useJson<CompareResult>(accession, comparison.file);
   const setsFile = storedPathways(manifest, comparison.id, settings.fdr, log2fc);
@@ -73,7 +81,7 @@ function Report({ accession, manifest }: { accession: string; manifest: Manifest
     () => (result.data ? classify(result.data, settings.fdr, log2fc) : null),
     [result.data, settings.fdr, log2fc],
   );
-  const problem = result.error ?? genes.error ?? samples.error ?? qc.error;
+  const problem = result.error ?? genes.error ?? samples.error ?? qc.error ?? pca.error;
 
   const methods = methodsText({
     manifest,
@@ -116,6 +124,11 @@ function Report({ accession, manifest }: { accession: string; manifest: Manifest
           label="Quality (CSV)"
           disabled={!qc.data}
           onClick={() => qc.data && save("quality.csv", qualityCsv(qc.data), csv)}
+        />
+        <DownloadButton
+          label="Trait tests (CSV)"
+          disabled={!pca.data}
+          onClick={() => pca.data && save("trait_tests.csv", traitTestsCsv(pca.data), csv)}
         />
         <DownloadButton
           label="All genes (CSV)"
