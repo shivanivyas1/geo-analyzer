@@ -6,7 +6,7 @@ GEO Analyzer is a tested, reproducible Python pipeline for finding and validatin
 
 **Case study:** lung adenocarcinoma vs non-tumor lung tissue, and the effect of smoking ([GSE10072](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE10072)).
 
-> **Status: Milestone 4 (the six steps on the demo) done. Next: Milestone 5, recalculation in the browser (leave out samples, change the groups).**
+> **Status: Milestone 5 (recalculation in the browser) done. Next: Milestone 6, the moderated t-test, checked against limma.**
 > - The plan is in [PRD.md](PRD.md).
 > - Every analysis choice is explained in [docs/analysis_decisions.md](docs/analysis_decisions.md).
 
@@ -45,11 +45,13 @@ python -m geo_analyzer export GSE10072 --out web/public/data/GSE10072   # the we
 The demo has six steps. The link keeps the analysis settings (comparison, left-out samples, cutoffs, map axes and colors, the open gene); table filters and sorting aren't kept.
 
 1. **Data:** the samples and their traits.
-2. **Quality:** each sample's spread of values; samples that correlate poorly with the others are flagged.
-3. **Sample map:** the samples on their principal components, colored by a trait.
-4. **Compare:** each gene's change between two groups, as a volcano plot and a table, at the cutoffs you choose.
-5. **Pathways:** Hallmark gene sets over-represented among the changed genes; other cutoffs are recalculated in the browser.
+2. **Quality:** each sample's spread of values; samples that correlate poorly with the others are flagged. Any sample can be left out of the later steps.
+3. **Sample map:** the samples on their principal components, colored by a trait. Select a dot to see its sample or leave it out.
+4. **Compare:** each gene's change between any two groups of a trait (within a subset, paired by patient where pairs exist), as a volcano plot and a table, at the cutoffs you choose.
+5. **Pathways:** Hallmark gene sets over-represented among the changed genes.
 6. **Report:** the findings, methods and citations, to print or save as PDF, with each table as CSV.
+
+The stored comparisons show at once. Any other comparison, cutoff or left-out sample is recalculated by Python in the browser. Once Python is ready, it recomputes the default comparison and checks it against the stored result; the top bar then reads "✓ Browser matches pipeline".
 
 The search box in the top bar opens any gene, with its values in each group.
 

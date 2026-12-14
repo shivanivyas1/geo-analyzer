@@ -169,3 +169,10 @@ You should be able to explain each entry in an interview without notes.
 - **Alternatives:** storing these values for all 12,502 genes in each comparison, which would add megabytes to every visit.
 - **Why:** the panel's numbers (fold change, p-value, FDR) come from the stored comparison and show at once. Only its plot needs the values, and Python returns them in well under a second.
 - **Effect:** without Python, the panel still shows the stored numbers and says why the plot is missing.
+
+## D19. Leaving samples out: later steps recalculate; the quality check stays on all samples
+
+- **Decision:** a left-out sample is dropped from the sample map, the comparison, the pathways, the gene panel and the report, which Python recalculates in the browser. The quality check keeps every sample and draws left-out ones hollow.
+- **Alternatives:** recalculating the quality check too. Its outlier cutoff would then move with each sample left out, and could flag new samples.
+- **Why:** the quality check is what a reader uses to decide what to leave out, so it shouldn't shift under that choice. Its flags are advice: no sample is left out unless the reader chooses it.
+- **Effect:** leaving out GSM254642 (median correlation 0.885, below the 0.902 cutoff): tumor vs normal changes 549 genes instead of 559 (1,474 instead of 1,490 at 1.5-fold), and 24 of 50 gene sets stay at FDR < 0.05.
