@@ -1,5 +1,5 @@
 import { useManifest } from "../data/bundle";
-import { toHash } from "../route";
+import { toHash, useSettings } from "../route";
 import { GeneSearch } from "./GeneSearch";
 import { PythonStatus } from "./PythonStatus";
 
@@ -31,9 +31,11 @@ export function TopBar({ accession }: { accession?: string }) {
 
 function DatasetLink({ accession }: { accession: string }) {
   const { manifest } = useManifest(accession);
+  // Like the step list, it keeps the comparison and cutoffs the reader chose.
+  const [settings] = useSettings();
   return (
     <a
-      href={toHash({ kind: "step", accession, step: "data" })}
+      href={toHash({ kind: "step", accession, step: "data", settings })}
       title={manifest?.title}
       className={`flex flex-1 items-baseline gap-2.5 rounded-ctl whitespace-nowrap max-sm:flex-none ${FOCUS}`}
     >

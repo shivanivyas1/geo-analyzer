@@ -55,3 +55,12 @@ test("settings in the link carry across steps", async ({ page }) => {
     .click();
   await expect(page).toHaveURL(/#\/GSE10072\/compare\?x=3$/);
 });
+
+test("the dataset link in the top bar keeps the settings", async ({ page }) => {
+  await page.goto("./#/GSE10072/compare?c=tumor-vs-normal-paired&fc=1.5");
+  await page
+    .getByRole("banner")
+    .getByRole("link", { name: /GSE10072/ })
+    .click();
+  await expect(page).toHaveURL(/#\/GSE10072\/data\?c=tumor-vs-normal-paired&fc=1\.5$/);
+});
