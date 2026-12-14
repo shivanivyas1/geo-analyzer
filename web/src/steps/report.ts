@@ -18,6 +18,8 @@ export interface MethodsInput {
   fold: number;
   /** Python's versions in the browser, when it recalculated the gene sets; else null. */
   browserPython: string | null;
+  /** Whether the browser's self-check matched the pipeline; null while unknown. */
+  selfCheck: "passed" | "failed" | null;
 }
 
 const COLLAPSE: Record<string, string> = {
@@ -43,6 +45,7 @@ export function methodsText({
   log2fc,
   fold,
   browserPython,
+  selfCheck,
 }: MethodsInput): string {
   const prep = manifest.preparation;
   const { trait, group_a: a, group_b: b, subset, paired, excluded } = comparison.kwargs;
@@ -81,6 +84,14 @@ export function methodsText({
     sentences.push(
       `Gene sets at these cutoffs were recalculated in the browser with ${browserPython}.`,
     );
+    if (selfCheck === "passed")
+      sentences.push(
+        "A self-check recomputed the stored default comparison in the browser and matched it within a relative difference of 1e-6.",
+      );
+    if (selfCheck === "failed")
+      sentences.push(
+        "A self-check that recomputed the stored default comparison in the browser did not match it, so these results may differ from the pipeline's.",
+      );
   }
   return sentences.join(" ");
 }

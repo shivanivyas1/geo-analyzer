@@ -24,6 +24,7 @@ import type {
 } from "../data/types";
 import { formatCount, formatFixed } from "../format";
 import { usePythonStatus } from "../python";
+import { useSelfCheck } from "../python/selfCheck";
 import { type PythonCall, usePythonCall } from "../python/usePythonCall";
 import { useSettings } from "../route";
 import { log2Cutoff, type Settings } from "../settings";
@@ -72,6 +73,7 @@ function Report({ accession, manifest }: { accession: string; manifest: Manifest
     setsFile ? null : { comparison: comparison.kwargs, fdr: settings.fdr, log2fc },
   );
   const python = usePythonStatus();
+  const check = useSelfCheck();
   const sets = setsFile ? storedSets.data : call.status === "ready" ? call.value : undefined;
   const browserPython =
     !setsFile && sets && (python.state === "ready" || python.state === "working")
@@ -91,6 +93,7 @@ function Report({ accession, manifest }: { accession: string; manifest: Manifest
     log2fc,
     fold: settings.fold,
     browserPython,
+    selfCheck: check.state === "passed" || check.state === "failed" ? check.state : null,
   });
   const save = (file: string, text: string, type: string) =>
     downloadText(`${accession}_${file}`, text, type);

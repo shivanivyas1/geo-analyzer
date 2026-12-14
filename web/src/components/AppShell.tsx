@@ -1,6 +1,7 @@
 import { lazy, type ReactNode, Suspense, useEffect, useState } from "react";
 import { useManifest } from "../data/bundle";
 import { pickComparison, prefetchJson } from "../data/results";
+import { startSelfCheck } from "../python/selfCheck";
 import { type Route, toHash } from "../route";
 import { STEPS, stepById } from "../steps/steps";
 import { StepErrorBoundary } from "./StepErrorBoundary";
@@ -27,6 +28,7 @@ export function AppShell({ route, children }: { route: StepRoute; children: Reac
     seen.add(`${route.accession}/${route.step}`);
   }, [route.accession, route.step]);
   usePrefetch(route);
+  useStartSelfCheck(route.accession);
 
   return (
     <>
@@ -150,6 +152,14 @@ function usePrefetch(route: StepRoute) {
       ...pathways,
     ]);
   }, [manifest, comparisonId]);
+}
+
+/** Starts Python's self-check for the dataset; it runs once per dataset. */
+function useStartSelfCheck(accession: string) {
+  const { manifest } = useManifest(accession);
+  useEffect(() => {
+    if (manifest) startSelfCheck(manifest);
+  }, [manifest]);
 }
 
 function Check() {

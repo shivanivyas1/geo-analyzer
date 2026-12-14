@@ -24,7 +24,8 @@ export async function fetchJson<T>(
 const requests = new Map<string, Promise<unknown>>();
 const finished = new Map<string, unknown>();
 
-function request<T>(accession: string, file: string): Promise<T> {
+/** A bundle file, downloaded once and shared. */
+export function loadJson<T>(accession: string, file: string): Promise<T> {
   const key = `${accession}/${file}`;
   let pending = requests.get(key);
   if (!pending) {
@@ -43,7 +44,7 @@ function request<T>(accession: string, file: string): Promise<T> {
 
 /** Starts downloading files a later step will need. */
 export function prefetchJson(accession: string, files: string[]): void {
-  for (const file of files) request(accession, file).catch(() => {});
+  for (const file of files) loadJson(accession, file).catch(() => {});
 }
 
 /** A bundle file once it has arrived, or why it couldn't be loaded. A null file waits. */
@@ -56,7 +57,7 @@ export function useJson<T>(accession: string, file: string | null): { data?: T; 
     if (file === null) return;
     let active = true;
     const key = `${accession}/${file}`;
-    request<T>(accession, file).then(
+    loadJson<T>(accession, file).then(
       (data) => {
         if (active) setState({ key, data });
       },

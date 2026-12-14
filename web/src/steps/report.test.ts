@@ -55,6 +55,7 @@ const INPUT = {
   log2fc: 1,
   fold: 2,
   browserPython: null,
+  selfCheck: null,
 };
 
 test("methodsText says what was done, in order, with the numbers that matter", () => {
@@ -152,4 +153,15 @@ test("traitTestsCsv writes each trait's test against each component", () => {
   expect(traitTestsCsv(pca)).toBe(
     "trait,pc,test,statistic,p,fdr\ntissue,1,Kruskal-Wallis,78.8,6.7e-19,1.6e-17\nage,2,Spearman,-0.25,0.01,\n",
   );
+});
+
+test("methodsText reports the self-check when results were recalculated in the browser", () => {
+  const browserPython = "Python 3.14.2, NumPy 2.4.6, SciPy 1.18.0, Pyodide 314.0.8";
+  expect(methodsText({ ...INPUT, browserPython, selfCheck: "passed" })).toContain(
+    "A self-check recomputed the stored default comparison in the browser and matched it within a relative difference of 1e-6.",
+  );
+  expect(methodsText({ ...INPUT, browserPython, selfCheck: "failed" })).toContain(
+    "A self-check that recomputed the stored default comparison in the browser did not match it, so these results may differ from the pipeline's.",
+  );
+  expect(methodsText({ ...INPUT, selfCheck: "passed" })).not.toContain("self-check");
 });
