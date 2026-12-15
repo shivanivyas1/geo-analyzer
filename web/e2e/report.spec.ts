@@ -43,6 +43,29 @@ test("each download holds its table", async ({ page }) => {
   }
 });
 
+test("a link with the moderated t-test opens a report that names it", async ({ page }) => {
+  await page.goto(`${REPORT}?method=moderated`);
+  const methods = page.getByTestId("methods");
+  await expect(methods).toContainText(
+    "compared with a moderated t-test as in limma (empirical Bayes; Smyth 2004), shrinking each gene's variance toward a prior estimated from all tested genes (3.65 prior degrees of freedom);",
+    { timeout: 90_000 },
+  );
+  await expect(methods).toContainText("The comparison and its gene sets were recalculated");
+  for (const [button, filename] of [
+    ["All genes (CSV)", "GSE10072_tumor-vs-normal-moderated_fdr0.05_2fold_genes.csv"],
+    ["Settings (JSON)", "GSE10072_tumor-vs-normal-moderated_fdr0.05_2fold_settings.json"],
+  ]) {
+    const downloading = page.waitForEvent("download");
+    await page.getByRole("button", { name: button }).click();
+    const download = await downloading;
+    expect(download.suggestedFilename()).toBe(filename);
+    if (filename.endsWith(".json")) {
+      const settings = JSON.parse(await readFile(await download.path(), "utf8"));
+      expect(settings.comparison.method).toBe("moderated");
+    }
+  }
+});
+
 test("the report follows the Compare settings", async ({ page }) => {
   await page.goto(`${REPORT}?fc=1.5`);
   await expect(page.getByTestId("report")).toContainText("1,490");

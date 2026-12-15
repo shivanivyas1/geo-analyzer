@@ -72,6 +72,35 @@ test("switching to the paired comparison", async ({ page }) => {
   await expect(page).toHaveURL(/compare\?c=tumor-vs-normal-paired$/);
 });
 
+test("limma's moderated t-test is recalculated by Python, and Welch's comes back stored", async ({
+  page,
+}) => {
+  await page.goto(`${COMPARE}?c=current-vs-never-tumors`);
+  const summary = page.getByTestId("change-summary");
+  await expect(summary).toContainText("29 of 12,502");
+  await page.getByTestId("test-method").selectOption({ label: "limma's moderated t-test" });
+  await expect(page).toHaveURL(/compare\?c=current-vs-never-tumors&method=moderated$/);
+  await expect(summary).toContainText("38 of 12,502", { timeout: 90_000 });
+  await expect(summary).toContainText("25 higher in current, 13 higher in never");
+  await expect(page.getByTestId("prior-note")).toContainText("adds 3.1 degrees of freedom");
+  await page.getByTestId("test-method").selectOption({ label: "Welch's t-test" });
+  await expect(summary).toContainText("29 of 12,502");
+  await expect(page).toHaveURL(/compare\?c=current-vs-never-tumors$/);
+  await expect(page.getByTestId("prior-note")).toHaveCount(0);
+});
+
+test("the paired comparison offers the paired t-test or the moderated one", async ({ page }) => {
+  await page.goto(`${COMPARE}?c=tumor-vs-normal-paired&method=moderated`);
+  await expect(page.getByTestId("prior-note")).toContainText("adds 3.6 degrees of freedom", {
+    timeout: 90_000,
+  });
+  await expect(page.getByTestId("change-summary")).toContainText("535 of 12,502");
+  await expect(page.getByTestId("test-method").locator("option")).toHaveText([
+    "the paired t-test",
+    "limma's moderated t-test",
+  ]);
+});
+
 test("the group menus count the samples in each group", async ({ page }) => {
   await page.goto(COMPARE);
   await expect(page.getByLabel("Group B")).toContainText("tumor (58)");

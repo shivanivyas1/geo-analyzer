@@ -105,6 +105,7 @@ test("settingsJson records the comparison, cutoffs and link", () => {
   const settings = JSON.parse(json);
   expect(settings.comparison.id).toBe("tumor-vs-normal");
   expect(settings.comparison.group_b).toBe("tumor");
+  expect(settings.comparison.method).toBe("welch");
   expect(settings.cutoffs).toEqual({ fdr: 0.05, log2fc: 1, fold: 2 });
   expect(settings.gene_sets).toEqual({ name: "MSigDB Hallmark", version: "2026.2.Hs" });
   expect(settings.url).toBe("https://example.org/#/GSE10072/report");

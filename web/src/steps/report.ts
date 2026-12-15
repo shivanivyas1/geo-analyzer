@@ -151,7 +151,12 @@ export function settingsJson({
 }): string {
   const settings = {
     accession: manifest.accession,
-    comparison: { id: comparison.id, ...comparison.kwargs },
+    // Stored comparisons don't record their test, which is Welch's.
+    comparison: {
+      id: comparison.id,
+      ...comparison.kwargs,
+      method: comparison.kwargs.method ?? "welch",
+    },
     cutoffs: { fdr, log2fc, fold },
     direction,
     gene_sets: { name: manifest.gene_sets.name, version: manifest.gene_sets.version },
