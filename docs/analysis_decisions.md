@@ -99,7 +99,7 @@ You should be able to explain each entry in an interview without notes.
   - log2FC = mean(B) − mean(A) on log2 values, so a positive value means higher in B (tumor).
   - Welch's t-test by default. The paired t-test uses complete pairs only: patients with one sample in each group.
   - A gene is "not tested" when a group has fewer than 3 values, or there is no variance to test (both groups flat; for pairs, identical differences).
-- **Alternatives:** Student's t-test; Mann–Whitney U; limma's moderated t (Milestone 6).
+- **Alternatives:** Student's t-test; Mann–Whitney U; limma's moderated t, offered as a choice since Milestone 6 (D20).
 - **Why:**
   - Welch doesn't assume equal variances, and tumors vary more than normal tissue.
   - Pairing removes patient-to-patient differences, but only 33 of 74 patients gave both samples.
@@ -176,3 +176,19 @@ You should be able to explain each entry in an interview without notes.
 - **Alternatives:** recalculating the quality check too. Its outlier cutoff would then move with each sample left out, and could flag new samples.
 - **Why:** the quality check is what a reader uses to decide what to leave out, so it shouldn't shift under that choice. Its flags are advice: no sample is left out unless the reader chooses it.
 - **Effect:** leaving out GSM254642 (median correlation 0.885, below the 0.902 cutoff): tumor vs normal changes 549 genes instead of 559 (1,474 instead of 1,490 at 1.5-fold), and 24 of 50 gene sets stay at FDR < 0.05.
+
+## D20. Offer limma's moderated t-test as a second test; Welch's stays the default
+
+- **Date:** 2026-12-15 (Milestone 6)
+- **Decision:**
+  - The reader can test each gene with limma's moderated t-test instead of Welch's. It is re-implemented in Python from limma 4.1.4's source, with eBayes's default arguments (no trend, not robust).
+  - Unpaired, each gene's variance is the pooled variance of both groups; paired, the variance of the within-patient differences (limma's `~patient + group` model gives the same t and p).
+  - The variances are shrunk toward a prior estimated from all tested genes; t is tested on its own df plus the prior's df.
+  - Genes that don't vary are tested, since the prior gives them a variance. The rule of 3 values per group still applies.
+  - With missing values the df differ between genes. limma has used another estimator there since 2024 (`fitFDistUnequalDF1`); this keeps the moment estimator limma used before. GSE10072 has no missing values.
+  - Moderated results aren't stored; Python calculates them in the browser.
+- **Alternatives:** running limma itself in the browser (webR), which adds R as a second runtime; storing moderated results, for which the 8 MB budget has no room.
+- **Why:** with small groups, a gene's own variance is a noisy estimate. Borrowing strength from all genes is the standard fix for microarrays. Welch stays the default because tumors vary more than normal tissue (D10), and the moderated t assumes equal variances.
+- **Effect:**
+  - Tumor vs normal: the same 559 changed genes (prior df 3.65), though fewer pass FDR < 0.05 alone (6,571 vs 6,648 with Welch). Paired: the same 535 (prior df 3.61).
+  - Current vs never smokers, tumors only: 38 changed (25 up, 13 down) instead of 29 (prior df 3.11).

@@ -26,6 +26,7 @@ from geo_analyzer.config import (
     MIN_SAMPLES_PER_GROUP,
     P_HISTOGRAM_BINS,
 )
+from geo_analyzer.moderated import moderated_paired_t, moderated_t
 from geo_analyzer.pathways import over_representation
 from geo_analyzer.pca import pca as principal_components
 from geo_analyzer.pca import trait_associations
@@ -91,8 +92,12 @@ def compare(
     subset: Mapping[str, str] | None = None,
     paired: bool = False,
     excluded: Sequence[str] = (),
+    method: str = "welch",
 ) -> dict:
-    a, b, test = _two_groups(bundle, trait, group_a, group_b, subset, paired, excluded)
+    """Each gene's test between two groups. ``method`` is "welch" (Welch's t-test, or the
+    paired t-test) or "moderated" (limma's moderated t-test, decision D20); a moderated result
+    also gives the prior it estimated, with ``df`` None when infinite."""
+    a, b, test = _two_groups(bundle, trait, group_a, group_b, subset, paired, excluded, method)
     # The compared samples, group A first: the MA plot's means and the heatmap's columns.
     values = bundle.matrix[:, np.concatenate([a, b])]
     tested = ~np.isnan(test.p)
@@ -113,6 +118,7 @@ def compare(
         "p_histogram": {"edges": _floats(edges), "counts": [int(c) for c in counts]},
         "top_genes": _top_genes(values, test),
         "not_tested": _not_tested(test, group_a, group_b, paired),
+        **({} if test.prior_df is None else {"prior": _prior(test)}),
     }
 
 
@@ -157,7 +163,9 @@ def gene(bundle: Bundle, gene_id: str, comparison: Mapping[str, object]) -> dict
     except ValueError:
         raise ValueError(f"No gene with Entrez ID {gene_id} in this dataset.") from None
     groups = []
-    columns = comparison_groups(bundle.samples, **comparison)
+    # The values don't depend on the test, so a comparison's method is ignored.
+    choice = {key: value for key, value in comparison.items() if key != "method"}
+    columns = comparison_groups(bundle.samples, **choice)
     for name, group in zip((comparison["group_a"], comparison["group_b"]), columns, strict=True):
         values = bundle.matrix[row, group]
         quartiles = sample_quartiles(values[:, None])
@@ -224,12 +232,24 @@ def _two_groups(
     subset: Mapping[str, str] | None = None,
     paired: bool = False,
     excluded: Sequence[str] = (),
+    method: str = "welch",
 ) -> tuple[np.ndarray, np.ndarray, TwoGroupTest]:
+    if method not in TESTS:
+        raise ValueError(f"Unknown test method: {method}. Use one of: {', '.join(TESTS)}.")
     a, b = comparison_groups(
         bundle.samples, trait, group_a, group_b, subset=subset, paired=paired, excluded=excluded
     )
-    test = (paired_t if paired else welch_t)(bundle.matrix[:, a], bundle.matrix[:, b])
+    test = TESTS[method][paired](bundle.matrix[:, a], bundle.matrix[:, b])
     return a, b, test
+
+
+# Each test method's (unpaired, paired) functions.
+TESTS = {"welch": (welch_t, paired_t), "moderated": (moderated_t, moderated_paired_t)}
+
+
+def _prior(test: TwoGroupTest) -> dict:
+    df = test.prior_df
+    return {"df": None if math.isinf(df) else _float(df), "variance": _float(test.prior_var)}
 
 
 def _top_genes(values: np.ndarray, test: TwoGroupTest) -> dict:

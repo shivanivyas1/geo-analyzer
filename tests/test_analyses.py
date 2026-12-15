@@ -162,6 +162,47 @@ def test_a_group_with_too_few_values_is_named(toy_bundle):
         assert not_tested["reason"][not_tested["gene_index"].index(0)] == reason
 
 
+# --- The moderated t-test (decision D20) ---
+
+MODERATED = {**TUMOR_VS_NORMAL, "method": "moderated"}
+
+
+@pytest.mark.parametrize("paired", [False, True])
+def test_moderated_compare_reports_its_prior(toy_bundle, paired):
+    welch = call(toy_bundle, "compare", **TUMOR_VS_NORMAL, paired=paired)
+    moderated = call(toy_bundle, "compare", **MODERATED, paired=paired)
+    assert moderated["prior"]["df"] == pytest.approx(1.26, abs=0.01)
+    assert moderated["prior"]["variance"] > 0
+    assert moderated["log2fc"] == welch["log2fc"]
+    assert moderated["t"][0] != pytest.approx(welch["t"][0])
+
+
+def test_welch_compare_has_no_prior(toy_bundle):
+    """So the stored results, all Welch's, stay as they were."""
+    assert "prior" not in call(toy_bundle, "compare", **TUMOR_VS_NORMAL)
+    assert "prior" not in call(toy_bundle, "compare", **TUMOR_VS_NORMAL, method="welch")
+
+
+@pytest.mark.parametrize("paired", [False, True])
+def test_moderated_compare_tests_genes_that_dont_vary(toy_bundle, paired):
+    result = call(toy_bundle, "compare", **MODERATED, paired=paired)
+    assert (result["t"][39], result["p"][39]) == (0.0, 1.0)
+    assert result["tested"] == 40
+    assert result["not_tested"] == {"gene_index": [], "reason": []}
+
+
+def test_pathways_and_gene_take_the_method(toy_bundle):
+    sets = call(toy_bundle, "pathways", comparison=MODERATED)
+    assert sets["background"] == 40  # gene 40 is tested too
+    gene = call(toy_bundle, "gene", gene_id="1", comparison=MODERATED)
+    assert gene == call(toy_bundle, "gene", gene_id="1", comparison=TUMOR_VS_NORMAL)
+
+
+def test_an_unknown_method_is_refused(toy_bundle):
+    with pytest.raises(ValueError, match="Unknown test method: student"):
+        call(toy_bundle, "compare", **TUMOR_VS_NORMAL, method="student")
+
+
 # --- One gene's values per group, for the gene panel (decision D18) ---
 
 QUARTILE_KEYS = ("min", "q1", "median", "q3", "max")
