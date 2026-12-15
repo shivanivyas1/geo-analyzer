@@ -24,7 +24,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-BUNDLE_FORMAT_VERSION = 3
+BUNDLE_FORMAT_VERSION = 4
 MANIFEST_FILE = "manifest.json"
 MATRIX_FILE = "expression.f32"
 SAMPLES_FILE = "samples.json"

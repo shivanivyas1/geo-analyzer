@@ -3,7 +3,7 @@ import { assetUrl } from "../assetUrl";
 import type { Method } from "../settings";
 
 /** The bundle format this version reads (geo_analyzer.bundle.BUNDLE_FORMAT_VERSION). */
-export const BUNDLE_FORMAT_VERSION = 3;
+export const BUNDLE_FORMAT_VERSION = 4;
 
 /** The arguments of geo_analyzer.analyses.compare, as a stored result records them. */
 export interface CompareKwargs {
@@ -67,9 +67,25 @@ export interface ManifestGeneSets {
   max_size?: number;
 }
 
+/** Where a bundle's input file came from (series matrix or platform annotation). */
+export interface SourceFile {
+  url: string;
+  file: string;
+  bytes: number;
+  sha256: string;
+}
+
 /** manifest.json of a data bundle, as geo_analyzer.export writes it. */
 export interface Manifest {
-  format_version: 3;
+  format_version: 4;
+  /** "build": made by the pipeline and shipped with the site; "browser": a GEO series
+   *  downloaded and prepared on this page. */
+  origin: "build" | "browser";
+  /** Every sample field shown on the Data step, in file order. */
+  sample_fields: string[];
+  /** The sample field that links a patient's samples, when the series has one. */
+  patient_field?: string | null;
+  source: { series_matrix: SourceFile; annotation: Record<string, SourceFile> };
   accession: string;
   title: string;
   platform: string;

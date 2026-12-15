@@ -39,7 +39,9 @@ def test_tables_are_stored_column_by_column_in_matrix_order(mini_bundle_dir):
 def test_manifest_describes_the_dataset_and_checksums_each_file(mini_bundle_dir):
     manifest = json.loads((mini_bundle_dir / "manifest.json").read_text())
     raw = (mini_bundle_dir / "expression.f32").read_bytes()
-    assert manifest["format_version"] == 3
+    assert manifest["format_version"] == 4
+    assert manifest["origin"] == "build"
+    assert manifest["sample_fields"] == manifest["traits"]
     assert (manifest["accession"], manifest["n_genes"], manifest["n_samples"]) == ("GSE10072", 3, 6)
     assert manifest["tissue_counts"] == {"normal": 3, "tumor": 3}
     assert manifest["pubmed_ids"] == ["18297132"]

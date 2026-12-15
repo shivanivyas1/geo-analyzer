@@ -105,6 +105,47 @@ def export_bundle(
     if len(missing) > 0:
         raise ValueError(f"genes.csv lacks {len(missing)} genes of the matrix, e.g. {missing[0]}")
 
+    facts = {
+        **{field: summary[field] for field in SUMMARY_FIELDS},
+        "origin": "build",
+        "traits": [trait for trait in TRAITS if trait in metadata.columns],
+        "source": _without_download_times(summary["inputs"]),
+        "preparation": {
+            **{field: summary[field] for field in PREPARATION_FIELDS},
+            # Only datasets with a smoking trait have this table.
+            **{key: summary[key] for key in ("smoking_by_tissue",) if key in summary},
+        },
+        "citation": DATASET_CITATIONS.get(summary["accession"]),
+    }
+    facts["sample_fields"] = facts["traits"]
+    if comparisons is None:
+        comparisons = PRECOMPUTED_COMPARISONS.get(summary["accession"], {})
+    manifest, files = bundle_files(metadata, expression, genes, facts, gene_sets, comparisons)
+
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    for name, data in files.items():
+        if name != MANIFEST_FILE:
+            (out / name).write_bytes(data)
+    # The manifest goes last: an export that stops halfway leaves no manifest behind.
+    (out / MANIFEST_FILE).write_bytes(files[MANIFEST_FILE])
+    return manifest
+
+
+def bundle_files(
+    metadata: pd.DataFrame,
+    expression: pd.DataFrame,
+    genes: pd.DataFrame,
+    facts: Mapping[str, object],
+    gene_sets: Mapping[str, list[str]],
+    comparisons: Mapping[str, Mapping],
+) -> tuple[dict, dict[str, bytes]]:
+    """Build a bundle in memory: its manifest and every file, manifest.json included.
+
+    ``facts`` holds the manifest entries the caller knows (accession, title, platform,
+    origin, traits, sample_fields, source, preparation, citation, ...). This adds the
+    format, sizes, checksums, software versions and the precomputed results.
+    """
     contents = {
         MATRIX_FILE: expression.to_numpy(dtype=np.float64).astype(MATRIX_DTYPE).tobytes(order="C"),
         SAMPLES_FILE: _compact_json(columns(metadata)),
@@ -115,7 +156,7 @@ def export_bundle(
     }
     manifest = {
         "format_version": BUNDLE_FORMAT_VERSION,
-        **{field: summary[field] for field in SUMMARY_FIELDS},
+        **facts,
         "n_genes": int(expression.shape[0]),
         "n_samples": int(expression.shape[1]),
         "matrix": {
@@ -125,7 +166,6 @@ def export_bundle(
             "rows": "genes",
             "columns": "samples",
         },
-        "traits": [trait for trait in TRAITS if trait in metadata.columns],
         "gene_sets": {
             **HALLMARK,
             "file": GENE_SETS_FILE,
@@ -143,17 +183,8 @@ def export_bundle(
             "python": platform.python_version(),
             "scipy": scipy.__version__,
         },
-        "source": _without_download_times(summary["inputs"]),
-        "preparation": {
-            **{field: summary[field] for field in PREPARATION_FIELDS},
-            # Only datasets with a smoking trait have this table.
-            **{key: summary[key] for key in ("smoking_by_tissue",) if key in summary},
-        },
-        "citation": DATASET_CITATIONS.get(summary["accession"]),
     }
 
-    if comparisons is None:
-        comparisons = PRECOMPUTED_COMPARISONS.get(summary["accession"], {})
     bundle = read_bundle({MANIFEST_FILE: _manifest_bytes(manifest), **contents})
     results = {}
     manifest["results"] = []
@@ -171,14 +202,7 @@ def export_bundle(
             }
         )
     manifest["default_comparison"] = next(iter(comparisons), None)
-
-    out = Path(out_dir)
-    out.mkdir(parents=True, exist_ok=True)
-    for name, data in {**contents, **results}.items():
-        (out / name).write_bytes(data)
-    # The manifest goes last: an export that stops halfway leaves no manifest behind.
-    (out / MANIFEST_FILE).write_bytes(_manifest_bytes(manifest))
-    return manifest
+    return manifest, {**contents, **results, MANIFEST_FILE: _manifest_bytes(manifest)}
 
 
 def describe_results(out_dir: Path, manifest: dict) -> list[str]:
