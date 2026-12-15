@@ -192,3 +192,4 @@ You should be able to explain each entry in an interview without notes.
 - **Effect:**
   - Tumor vs normal: the same 559 changed genes (prior df 3.65), though fewer pass FDR < 0.05 alone (6,571 vs 6,648 with Welch). Paired: the same 535 (prior df 3.61).
   - Current vs never smokers, tumors only: 38 changed (25 up, 13 down) instead of 29 (prior df 3.11).
+- **Check against limma:** limma 4.1.4 (run in webR, R 4.6.0) on tumor vs normal, unpaired and paired: r = 1.000000 for t and log2FC, the same top 100 genes, every t within 5 × 10⁻¹⁰, and the same prior to 15 digits. `scripts/limma_reference.R` made the reference; `tests/test_limma_reference.py` checks it.

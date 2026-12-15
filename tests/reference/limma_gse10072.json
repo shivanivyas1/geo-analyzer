@@ -1,0 +1,15 @@
+{
+  "r": "R version 4.6.0 (2026-04-24)",
+  "limma": "4.1.4",
+  "complete_pairs": 33,
+  "tumor-vs-normal": {
+    "df_prior": 3.64890629333617,
+    "s2_prior": 0.0781076552080783,
+    "df_total": 108.648906293336
+  },
+  "tumor-vs-normal-paired": {
+    "df_prior": 3.60883308834224,
+    "s2_prior": 0.0580354419581761,
+    "df_total": 35.6088330883422
+  }
+}

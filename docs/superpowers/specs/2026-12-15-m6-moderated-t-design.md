@@ -59,8 +59,8 @@ GSE10072, r ≥ 0.999 with limma for t and log2FC, and the same top 100 genes.
 - Unit tests: `trigammaInverse` against SciPy's trigamma; recovering a known prior from
   simulated variances; the paired form against a least-squares fit of `~patient + group`;
   d0 = 0 gives the ordinary pooled t.
-- limma hasn't been run yet: the tool's safety check blocked webR. The reference file waits
-  for a run of limma that the user approves.
+- limma 4.1.4 was run once, in webR (R 4.6.0), on 2026-12-15. The Python results match it:
+  r = 1.000000 for t and log2FC, the same top 100 genes, every t within 5 × 10⁻¹⁰.
 
 ## Not in scope
 
