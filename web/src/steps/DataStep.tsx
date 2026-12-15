@@ -6,6 +6,7 @@ import { SearchBox } from "../components/SearchBox";
 import { SortHeader } from "../components/SortHeader";
 import { StepHeader } from "../components/StepHeader";
 import { type Manifest, type Preparation, useManifest } from "../data/bundle";
+import { fieldSummary, fieldText, patientsText } from "../data/fields";
 import { useJson } from "../data/results";
 import type { Samples } from "../data/types";
 import { formatCount } from "../format";
@@ -23,25 +24,31 @@ export function DataStep({ accession }: { accession: string }) {
       {!error && !manifest && <p className="text-ink-2">Loading the dataset…</p>}
       {manifest && (
         <div className="grid max-w-5xl grid-cols-1 gap-12">
-          <DatasetFacts manifest={manifest} />
+          <DatasetFacts accession={accession} manifest={manifest} />
           <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-2 lg:gap-10">
-            {manifest.preparation.smoking_by_tissue && (
-              <SmokingByTissue counts={manifest.preparation.smoking_by_tissue} />
+            {manifest.origin === "browser" ? (
+              <SampleFields accession={accession} manifest={manifest} />
+            ) : (
+              manifest.preparation.smoking_by_tissue && (
+                <SmokingByTissue counts={manifest.preparation.smoking_by_tissue} />
+              )
             )}
             <ProbeTable preparation={manifest.preparation} />
           </div>
           <Checks preparation={manifest.preparation} />
-          <SampleTable accession={accession} />
+          <SampleTable accession={accession} manifest={manifest} />
         </div>
       )}
     </>
   );
 }
 
-function DatasetFacts({ manifest }: { manifest: Manifest }) {
-  const tissues = Object.entries(manifest.tissue_counts)
+function DatasetFacts({ accession, manifest }: { accession: string; manifest: Manifest }) {
+  const { data: samples } = useJson<Samples>(accession, "samples.json");
+  const tissues = Object.entries(manifest.tissue_counts ?? {})
     .map(([tissue, count]) => `${formatCount(count)} ${tissue}`)
     .join(", ");
+  const demo = manifest.origin === "build";
   return (
     <section className="max-w-3xl">
       <h2 className="font-serif text-xl leading-snug font-semibold text-ink">{manifest.title}</h2>
@@ -50,11 +57,13 @@ function DatasetFacts({ manifest }: { manifest: Manifest }) {
         className="mt-4 grid grid-cols-[6rem_1fr] gap-x-4 gap-y-2.5 border-t border-line pt-4 sm:grid-cols-[8rem_1fr] sm:gap-x-6"
       >
         <Fact label="Samples">
-          {formatCount(manifest.n_samples)} ({tissues})
+          {formatCount(manifest.n_samples)}
+          {demo && ` (${tissues})`}
         </Fact>
         <Fact label="Patients">
-          {formatCount(manifest.patients)} ({formatCount(manifest.complete_pairs)} with samples in
-          both groups)
+          {demo
+            ? `${formatCount(manifest.patients ?? 0)} (${formatCount(manifest.complete_pairs ?? 0)} with samples in both groups)`
+            : samples && patientsText(manifest, samples)}
         </Fact>
         <Fact label="Genes">{formatCount(manifest.n_genes)}</Fact>
         <Fact label="Platform">{manifest.platform}</Fact>
@@ -97,6 +106,36 @@ function ExternalLink({ href, children }: { href: string; children: ReactNode })
       {children}
       <span aria-hidden="true"> ↗</span>
     </a>
+  );
+}
+
+/** A downloaded series' own sample fields, with their values. */
+function SampleFields({ accession, manifest }: { accession: string; manifest: Manifest }) {
+  const { data: samples } = useJson<Samples>(accession, "samples.json");
+  if (!samples) return null;
+  return (
+    <table data-testid="sample-fields" className="booktabs">
+      <caption className={TABLE_CAPTION}>
+        <b className="font-semibold">Sample fields.</b> As GEO lists them, with the number of
+        samples for each value.
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col">Field</th>
+          <th scope="col">Values</th>
+        </tr>
+      </thead>
+      <tbody>
+        {manifest.sample_fields.map((field) => (
+          <tr key={field}>
+            <th scope="row" className="font-normal">
+              {field}
+            </th>
+            <td>{fieldText(fieldSummary(samples, field))}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -287,10 +326,29 @@ const SAMPLE_COLUMNS = [
 ] as const;
 
 type SampleRow = Record<string, Cell>;
+type SampleColumn = { key: string; label: string; numeric?: true };
 
-function rowsOf(samples: Samples): SampleRow[] {
+/** The sample table's columns: the demo's fixed ones, or a series' own fields. */
+function columnsOf(manifest: Manifest, samples: Samples): SampleColumn[] {
+  if (manifest.origin === "build") {
+    return SAMPLE_COLUMNS.filter(({ key }) => key in samples);
+  }
+  const fields = manifest.sample_fields.filter((field) => field !== manifest.patient_field);
+  return [
+    { key: "sample_id", label: "Sample" },
+    { key: "title", label: "Title" },
+    ...(samples.patient_id ? [{ key: "patient_id", label: "Patient" }] : []),
+    ...fields.map((field) => ({
+      key: field,
+      label: capitalize(field),
+      ...(fieldSummary(samples, field).kind === "numbers" ? { numeric: true as const } : {}),
+    })),
+  ];
+}
+
+function rowsOf(samples: Samples, columns: SampleColumn[]): SampleRow[] {
   return samples.sample_id.map((_, index) =>
-    Object.fromEntries(SAMPLE_COLUMNS.map(({ key }) => [key, samples[key]?.[index] ?? null])),
+    Object.fromEntries(columns.map(({ key }) => [key, samples[key]?.[index] ?? null])),
   );
 }
 
@@ -299,7 +357,7 @@ const rowText = (row: SampleRow) =>
     .filter((value) => value !== null)
     .join(" ");
 
-function SampleTable({ accession }: { accession: string }) {
+function SampleTable({ accession, manifest }: { accession: string; manifest: Manifest }) {
   const { data: samples, error } = useJson<Samples>(accession, "samples.json");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<{ key: string; direction: SortDirection } | null>(null);
@@ -307,8 +365,8 @@ function SampleTable({ accession }: { accession: string }) {
   const [settings] = useSettings();
   const leftOut = new Set(settings.out);
 
-  const rows = useMemo(() => (samples ? rowsOf(samples) : []), [samples]);
-  const columns = SAMPLE_COLUMNS.filter(({ key }) => samples && key in samples);
+  const columns = useMemo(() => (samples ? columnsOf(manifest, samples) : []), [manifest, samples]);
+  const rows = useMemo(() => (samples ? rowsOf(samples, columns) : []), [samples, columns]);
   const filtered = useMemo(() => filterRows(rows, query, rowText), [rows, query]);
   const sorted = useMemo(
     () => (sort ? sortRows(filtered, (row) => row[sort.key], sort.direction) : filtered),
@@ -355,7 +413,7 @@ function SampleTable({ accession }: { accession: string }) {
                 <SortHeader
                   key={column.key}
                   label={column.label}
-                  numeric={"numeric" in column}
+                  numeric={column.numeric === true}
                   active={sort?.key === column.key}
                   direction={sort?.direction ?? "ascending"}
                   onSort={() => sortBy(column.key)}
@@ -367,7 +425,7 @@ function SampleTable({ accession }: { accession: string }) {
             {shown.rows.map((row) => (
               <tr key={String(row.sample_id)}>
                 {columns.map((column) => (
-                  <td key={column.key} className={"numeric" in column ? "num" : ""}>
+                  <td key={column.key} className={column.numeric ? "num" : ""}>
                     {row[column.key] ?? "—"}
                     {column.key === "sample_id" && leftOut.has(String(row.sample_id)) && (
                       <span className="ml-2 rounded-ctl border border-line-strong px-1.5 text-[12.5px] whitespace-nowrap text-ink-2">

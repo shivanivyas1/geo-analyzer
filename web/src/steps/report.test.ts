@@ -231,3 +231,23 @@ test("methodsText names the control probes and the gene-set size window, and its
   expect(text).not.toContain(", among");
   expect(methodsText(INPUT)).not.toContain("sets of 10–500 genes");
 });
+
+test("a downloaded series' methods name its files and say it was prepared in the browser", () => {
+  const record = { url: "u", bytes: 1234, sha256: "abc" };
+  const manifest = {
+    ...MANIFEST,
+    origin: "browser",
+    source: {
+      series_matrix: { ...record, file: "GSE1_series_matrix.txt.gz" },
+      annotation: { GPL96: { ...record, file: "GPL96.annot.gz" } },
+    },
+  } as unknown as Manifest;
+  const text = methodsText({ ...INPUT, manifest, browserPython: "Pyodide 314.0.8" });
+  expect(text).toContain(
+    "The series matrix (GSE1_series_matrix.txt.gz, 1,234 bytes, SHA-256 abc) and the platform annotation (GPL96.annot.gz, 1,234 bytes, SHA-256 abc) were downloaded from NCBI in the browser.",
+  );
+  expect(text).toContain(
+    "The series was prepared and analyzed in the browser with Pyodide 314.0.8.",
+  );
+  expect(text).not.toContain("self-check");
+});

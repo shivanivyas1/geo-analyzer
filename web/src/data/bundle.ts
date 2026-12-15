@@ -93,9 +93,11 @@ export interface Manifest {
   pubmed_ids: string[];
   n_genes: number;
   n_samples: number;
-  patients: number;
-  complete_pairs: number;
-  tissue_counts: Record<string, number>;
+  /** The demo's patients, complete pairs and samples per tissue; a GEO series opened on the
+   *  page has its sample fields instead. */
+  patients?: number;
+  complete_pairs?: number;
+  tissue_counts?: Record<string, number>;
   files: Record<string, { bytes: number; sha256: string }>;
   traits: string[];
   results: ResultRecord[];

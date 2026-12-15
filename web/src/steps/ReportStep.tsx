@@ -10,6 +10,7 @@ import { StoredChoices } from "../components/StoredChoices";
 import { downloadText } from "../csv";
 import { type CompareKwargs, type Manifest, useManifest } from "../data/bundle";
 import { knownOut, resolveComparison } from "../data/comparison";
+import { NO_COMPARISON } from "../data/fields";
 import { comparisons, storedPathways, useJson } from "../data/results";
 import type {
   CompareResult,
@@ -48,7 +49,7 @@ export function ReportStep({ accession }: { accession: string }) {
         (comparisons(manifest).length > 0 ? (
           <Report accession={accession} manifest={manifest} />
         ) : (
-          <Alert>{accession} has no stored comparisons.</Alert>
+          <Alert>{NO_COMPARISON}</Alert>
         ))}
     </>
   );
@@ -368,15 +369,16 @@ function Findings({
   const { group_a: groupA, group_b: groupB, excluded } = kwargs;
   const counts = countChanged(classes);
   const flagged = qc.sample_id.filter((_, i) => qc.outlier[i]);
-  const groups = Object.entries(manifest.tissue_counts)
+  const groups = Object.entries(manifest.tissue_counts ?? {})
     .map(([tissue, n]) => `${formatCount(n)} ${tissue}`)
     .join(", ");
   const compared = result.samples_a.length + result.samples_b.length;
   return (
     <div className="mt-3 grid gap-3 text-[16px] leading-relaxed text-ink">
       <p>
-        {formatCount(manifest.n_samples)} samples ({groups}) from {formatCount(manifest.patients)}{" "}
-        patients.{" "}
+        {manifest.tissue_counts
+          ? `${formatCount(manifest.n_samples)} samples (${groups}) from ${formatCount(manifest.patients ?? 0)} patients.`
+          : `${formatCount(manifest.n_samples)} samples.`}{" "}
         {flagged.length === 0
           ? "The quality check flagged no sample."
           : `The quality check flagged ${flagged.length === 1 ? "1 sample" : `${flagged.length} samples`} whose median correlation with the others is below ${formatFixed(qc.outlier_cutoff, 3)}: ${flagged.join(", ")}.`}{" "}

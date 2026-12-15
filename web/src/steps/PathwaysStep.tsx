@@ -8,6 +8,7 @@ import { StoredChoices } from "../components/StoredChoices";
 import { downloadText } from "../csv";
 import { type CompareKwargs, type Manifest, useManifest } from "../data/bundle";
 import { type ResolvedComparison, resolveComparison } from "../data/comparison";
+import { NO_COMPARISON } from "../data/fields";
 import { comparisons, storedPathways, useJson } from "../data/results";
 import type { Genes, PathwaysResult, Samples } from "../data/types";
 import { useResult } from "../data/useResult";
@@ -70,7 +71,7 @@ function GeneSets({ accession, manifest }: { accession: string; manifest: Manife
   const cutoffs = { fdr: settings.fdr, fold: settings.fold };
   const current = resolved && sets.data ? { key, resolved, cutoffs, result: sets.data } : undefined;
   const shown = useLast(current, key);
-  if (!hasStored) return <Alert>{accession} has no stored comparisons.</Alert>;
+  if (!hasStored) return <Alert>{NO_COMPARISON}</Alert>;
   // The samples matter only for a link that names groups or left-out samples.
   const problem = genes.error ?? (resolved ? undefined : samples.error);
   if (problem) return <Alert>Couldn't load the gene sets: {problem}</Alert>;

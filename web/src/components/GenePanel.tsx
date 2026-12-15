@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useId, useMemo, useRef } from "react";
 import { DOWN, SAME, UP } from "../colors";
 import { type CompareKwargs, useManifest } from "../data/bundle";
 import { type ResolvedComparison, resolveComparison, withoutMethod } from "../data/comparison";
+import { NO_COMPARISON } from "../data/fields";
 import { comparisons, useJson } from "../data/results";
 import type { CompareResult, GeneResult, Genes, Samples } from "../data/types";
 import { useResult } from "../data/useResult";
@@ -76,7 +77,7 @@ export function GenePanel({ accession, geneId }: { accession: string; geneId: st
   else if (!manifest || !genes.data) body = <p className="text-ink-2">Loading…</p>;
   else if (index < 0)
     body = <p className="text-ink">No gene with Entrez ID {geneId} in this dataset.</p>;
-  else if (!hasStored) body = <Alert>{accession} has no stored comparisons.</Alert>;
+  else if (!hasStored) body = <Alert>{NO_COMPARISON}</Alert>;
   else if (!resolved) body = <p className="text-ink-2">Loading…</p>;
   else
     body = (

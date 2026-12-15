@@ -91,7 +91,20 @@ export function methodsText({
       : []),
     `Results were computed with ${listText(software)}.`,
   ];
-  if (browserPython) {
+  if (manifest.origin === "browser") {
+    const { series_matrix: matrix, annotation } = manifest.source;
+    const file = (f: { file: string; bytes: number; sha256: string }) =>
+      `${f.file}, ${formatCount(f.bytes)} bytes, SHA-256 ${f.sha256}`;
+    const annotations = Object.values(annotation).map(file).join("; ");
+    sentences.splice(
+      1,
+      0,
+      `The series matrix (${file(matrix)}) and the platform annotation (${annotations}) were downloaded from NCBI in the browser.`,
+    );
+    if (browserPython) {
+      sentences.push(`The series was prepared and analyzed in the browser with ${browserPython}.`);
+    }
+  } else if (browserPython) {
     sentences.push(
       comparisonInBrowser
         ? `The comparison and its gene sets were recalculated in the browser with ${browserPython}.`

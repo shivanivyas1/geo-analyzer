@@ -5,11 +5,9 @@ test("opening a series shows the progress, then the step", async ({ page, contex
   const geo = await routeGeo(context);
   await page.goto("./#/GSE900001/quality");
   await expect(page.getByTestId("opening")).toContainText("Opening GSE900001");
-  await expect(page.getByTestId("sample-quartiles-chart")).toHaveAttribute(
-    "data-samples",
-    "8",
-    { timeout: 60_000 },
-  );
+  await expect(page.getByTestId("sample-quartiles-chart")).toHaveAttribute("data-samples", "8", {
+    timeout: 60_000,
+  });
   expect(geo.matrixRequests()).toBe(1);
 });
 
@@ -55,4 +53,36 @@ test("switching between a series and the demo keeps each one's numbers", async (
   await page.goto("./#/GSE900001/quality");
   await expect(chart).toHaveAttribute("data-samples", "8");
   expect(geo.matrixRequests()).toBe(1);
+});
+
+test("a downloaded series' steps work on its own fields", async ({ page, context }) => {
+  await routeGeo(context);
+  await page.goto("./#/GSE900001/data");
+  await expect(page.getByTestId("dataset-summary")).toContainText(
+    "Linked by the field subject: 4 patients, 4 with samples in both default groups.",
+    { timeout: 60_000 },
+  );
+  await expect(page.getByTestId("sample-fields")).toContainText("Smoking Status");
+  await expect(page.getByTestId("sample-table").getByRole("columnheader", { name: "Title" })).toBeVisible();
+
+  await page.goto("./#/GSE900001/compare?trait=Smoking+Status&b=current&a=never");
+  await expect(page.getByRole("main")).toContainText("current vs never", { timeout: 60_000 });
+  await page.reload();
+  await expect(page.getByRole("main")).toContainText("current vs never", { timeout: 60_000 });
+
+  await page.goto("./#/GSE900001/report");
+  await expect(page.getByRole("main")).toContainText(
+    "A made-up lung series for tests. PubMed 12345678",
+    { timeout: 60_000 },
+  );
+  await expect(page.getByRole("main")).toContainText("8 samples.");
+});
+
+test("a series with nothing to compare says so", async ({ page, context }) => {
+  await routeGeo(context);
+  await page.goto("./#/GSE900009/compare");
+  await expect(page.getByRole("alert")).toContainText(
+    "No sample field splits these samples into two groups of at least 3.",
+    { timeout: 60_000 },
+  );
 });

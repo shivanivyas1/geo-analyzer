@@ -14,6 +14,7 @@ import { StoredChoices } from "../components/StoredChoices";
 import { downloadText } from "../csv";
 import { type CompareKwargs, type Manifest, useManifest } from "../data/bundle";
 import { resolveComparison } from "../data/comparison";
+import { NO_COMPARISON } from "../data/fields";
 import { comparisons, useJson } from "../data/results";
 import type { CompareResult, Genes, Samples } from "../data/types";
 import { useResult } from "../data/useResult";
@@ -82,7 +83,7 @@ function CompareGroups({ accession, manifest }: { accession: string; manifest: M
   const key = resolved ? `${accession}|${JSON.stringify(resolved.kwargs)}` : "";
   const current = resolved && result.data ? { key, resolved, result: result.data } : undefined;
   const shown = useLast(current, key);
-  if (!hasStored) return <Alert>{accession} has no stored comparisons.</Alert>;
+  if (!hasStored) return <Alert>{NO_COMPARISON}</Alert>;
   const problem = genes.error ?? samples.error;
   if (problem) return <Alert>Couldn't load the comparison: {problem}</Alert>;
   if (!resolved || !samples.data || !genes.data)

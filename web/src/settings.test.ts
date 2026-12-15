@@ -75,7 +75,11 @@ describe("settings in the link", () => {
   });
   test("a series' own field names, with spaces and capitals, survive the link", () => {
     const settings = parseSettings("trait=Smoking+Status&b=current&a=never&color=Smoking+Status");
-    expect(settings.groups).toMatchObject({ trait: "Smoking Status", groupA: "never", groupB: "current" });
+    expect(settings.groups).toMatchObject({
+      trait: "Smoking Status",
+      groupA: "never",
+      groupB: "current",
+    });
     expect(settings.color).toBe("Smoking Status");
     expect(parseSettings(formatSettings(settings))).toEqual(settings);
   });
