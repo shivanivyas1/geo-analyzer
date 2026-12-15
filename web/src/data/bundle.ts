@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { assetUrl } from "../assetUrl";
+import type { Method } from "../settings";
 
 /** The bundle format this version reads (geo_analyzer.bundle.BUNDLE_FORMAT_VERSION). */
 export const BUNDLE_FORMAT_VERSION = 3;
@@ -12,6 +13,8 @@ export interface CompareKwargs {
   subset: Record<string, string> | null;
   paired: boolean;
   excluded: string[];
+  /** Absent means Welch's t-test (or the paired t-test): stored results don't record it. */
+  method?: Method;
 }
 
 /** One precomputed result file and the call that made it. */

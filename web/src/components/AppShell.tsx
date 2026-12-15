@@ -181,11 +181,12 @@ function usePrefetch(route: StepRoute) {
 
 /** What Python will be asked for by the later steps, in step order (sample map, Compare,
  *  Pathways), as JSON so an unchanged plan starts nothing new. "[]" when the link names no
- *  groups or left-out samples. The arguments are written as each step writes them, so the
- *  step finds the answer waiting. */
+ *  groups, left-out samples or moderated t-test. The arguments are written as each step
+ *  writes them, so the step finds the answer waiting. */
 function pythonPlan(manifest: Manifest, settings: Settings, samples: Samples): string {
   if (comparisons(manifest).length === 0) return "[]";
-  if (settings.groups === null && settings.out.length === 0) return "[]";
+  const { groups, out, method } = settings;
+  if (groups === null && out.length === 0 && method === "welch") return "[]";
   const resolved = resolveComparison(manifest, settings, samples);
   if (!resolved) return "[]";
   const calls: [string, Record<string, unknown>][] = [];

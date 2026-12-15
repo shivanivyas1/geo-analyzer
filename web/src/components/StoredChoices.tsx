@@ -7,7 +7,7 @@ import { Alert } from "./Alert";
 import { BUTTON } from "./controls";
 
 /** When Python can't load, a choice it would have to calculate can't be shown: say so, and
- *  offer the stored comparisons, which need no Python. */
+ *  offer the stored comparisons, which need no Python (Welch's t-test, nothing left out). */
 export function StoredChoices({
   manifest,
   message,
@@ -31,7 +31,12 @@ export function StoredChoices({
             type="button"
             className={BUTTON}
             onClick={() =>
-              change({ comparison: id === defaultId ? null : id, groups: null, out: [] })
+              change({
+                comparison: id === defaultId ? null : id,
+                groups: null,
+                out: [],
+                method: "welch",
+              })
             }
           >
             {comparisonLabel(kwargs)}

@@ -3,6 +3,10 @@
 
 export type Direction = "up" | "down" | "all";
 
+/** How each gene is tested: Welch's t-test (or the paired t-test), or limma's moderated
+ *  t-test, which Python always recalculates. */
+export type Method = "welch" | "moderated";
+
 /** A comparison of one's own: two groups of one trait. */
 export interface Groups {
   trait: string;
@@ -19,6 +23,8 @@ export interface Settings {
   comparison: string | null;
   /** A comparison of one's own; when set, it wins over `comparison`. */
   groups: Groups | null;
+  /** The test, for whichever comparison is shown. */
+  method: Method;
   /** The samples left out of the analysis: sorted, without repeats. */
   out: string[];
   fdr: number;
@@ -35,6 +41,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   comparison: null,
   groups: null,
+  method: "welch",
   out: [],
   fdr: 0.05,
   fold: 2,
@@ -124,6 +131,7 @@ export function parseSettings(query: string): Settings {
   return {
     comparison: groups ? null : matching(params.get("c"), /^[a-z0-9-]+$/),
     groups,
+    method: params.get("method") === "moderated" ? "moderated" : "welch",
     out: [...new Set(params.getAll("out").filter((id) => SAMPLE.test(id)))].sort(),
     fdr: choice(params.get("fdr"), FDR_CHOICES) ?? DEFAULT_SETTINGS.fdr,
     fold:
@@ -149,6 +157,7 @@ export function formatSettings(settings: Settings): string {
     ["a", groups?.groupA ?? null],
     ["within", groups?.subset ? `${groups.subset.trait}:${groups.subset.value}` : null],
     ["paired", groups?.paired ? 1 : null],
+    ["method", settings.method === "moderated" ? "moderated" : null],
     ...settings.out.map((id): [string, string] => ["out", id]),
     ["fdr", settings.fdr === DEFAULT_SETTINGS.fdr ? null : settings.fdr],
     ["fc", settings.fold === DEFAULT_SETTINGS.fold ? null : settings.fold],

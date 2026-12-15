@@ -58,6 +58,7 @@ export function comparisonLabel(kwargs: CompareKwargs): string {
   let label = `${kwargs.trait}: ${kwargs.group_b} vs ${kwargs.group_a}`;
   if (kwargs.paired) label += ", paired by patient";
   for (const value of Object.values(kwargs.subset ?? {})) label += `, ${value} samples only`;
+  if (kwargs.method === "moderated") label += ", moderated t-test";
   return label;
 }
 

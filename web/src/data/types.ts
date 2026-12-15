@@ -61,6 +61,9 @@ export interface CompareResult {
   p_histogram: { edges: number[]; counts: number[] };
   top_genes: { gene_index: number[]; z: Num[][] };
   not_tested: { gene_index: number[]; reason: string[] };
+  /** The moderated t-test's prior: its degrees of freedom (null when infinite) and variance
+   *  (null when there were too few genes to estimate one). Absent for the other tests. */
+  prior?: { df: number | null; variance: number | null };
 }
 
 export interface GeneSetTable {

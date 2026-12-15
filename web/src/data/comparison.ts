@@ -25,10 +25,18 @@ export function resolveComparison(
   settings: Settings,
   samples: Samples | undefined,
 ): ResolvedComparison | null {
-  const { groups, out } = settings;
+  const { groups, out, method } = settings;
+  // Only Welch's results are stored; the moderated t-test's files say which test made them.
+  const moderated = method === "moderated" ? { method } : {};
+  const suffix = method === "moderated" ? "-moderated" : "";
   if (groups === null && out.length === 0) {
     const stored = pickComparison(manifest, settings.comparison);
-    return { kwargs: stored.kwargs, stored, slug: stored.id, note: null };
+    return {
+      kwargs: { ...stored.kwargs, ...moderated },
+      stored: method === "moderated" ? null : stored,
+      slug: stored.id + suffix,
+      note: null,
+    };
   }
   if (samples === undefined) return null;
   const problem = groups && groupsProblem(manifest, samples, groups);
@@ -36,12 +44,12 @@ export function resolveComparison(
     groups && !problem
       ? kwargsOf(groups)
       : pickComparison(manifest, groups ? null : settings.comparison).kwargs;
-  const kwargs = { ...chosen, excluded: knownOut(out, samples) };
+  const kwargs = { ...chosen, excluded: knownOut(out, samples), ...moderated };
   const same = storedMatch(manifest, { ...kwargs, excluded: [] });
   return {
     kwargs,
-    stored: kwargs.excluded.length === 0 ? same : null,
-    slug: same?.id ?? comparisonSlug(kwargs),
+    stored: kwargs.excluded.length === 0 && method === "welch" ? same : null,
+    slug: (same?.id ?? comparisonSlug(kwargs)) + suffix,
     note: problem ? `${problem}, so the default comparison is shown.` : null,
   };
 }
@@ -97,6 +105,12 @@ function kwargsOf(groups: Groups): CompareKwargs {
     paired: groups.paired,
     excluded: [],
   };
+}
+
+/** The arguments without the test, for results that don't depend on it (a gene's values). */
+export function withoutMethod(kwargs: CompareKwargs): CompareKwargs {
+  const { method: _, ...groups } = kwargs;
+  return groups;
 }
 
 /** The menus' view of Python's arguments. */

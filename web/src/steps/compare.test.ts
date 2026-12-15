@@ -32,6 +32,13 @@ test("labelGenes picks the smallest p-values on each side", () => {
   expect(labelGenes(RESULT, classes, 1)).toEqual([0, 2]);
 });
 
+test("comparisonLabel names the moderated t-test last", () => {
+  expect(comparisonLabel({ ...TUMOR_VS_NORMAL, paired: true, method: "moderated" })).toBe(
+    "tissue: tumor vs normal, paired by patient, moderated t-test",
+  );
+  expect(comparisonLabel({ ...TUMOR_VS_NORMAL, method: "welch" })).toBe("tissue: tumor vs normal");
+});
+
 test("comparisonLabel names the groups, pairing and subset", () => {
   expect(comparisonLabel(TUMOR_VS_NORMAL)).toBe("tissue: tumor vs normal");
   expect(comparisonLabel({ ...TUMOR_VS_NORMAL, paired: true })).toBe(

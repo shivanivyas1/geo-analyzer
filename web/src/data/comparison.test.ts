@@ -7,6 +7,7 @@ import {
   linkSettings,
   resolveComparison,
   unknownOutNote,
+  withoutMethod,
 } from "./comparison";
 import { pickComparison } from "./results";
 import { MANIFEST_FIXTURE as M, SAMPLES_FIXTURE as S } from "./samples.fixture";
@@ -35,6 +36,21 @@ describe("resolveComparison", () => {
     const resolved = resolveComparison(M, settings({ groups: SMOKING_IN_TUMORS }), S);
     expect(resolved?.stored?.id).toBe("current-vs-never-tumors");
     expect(resolved?.note).toBeNull();
+  });
+
+  test("the moderated t-test is never stored, needs no samples, and is named in files", () => {
+    const resolved = resolveComparison(M, settings({ method: "moderated" }), undefined);
+    expect(resolved?.stored).toBeNull();
+    expect(resolved?.kwargs).toMatchObject({ trait: "tissue", method: "moderated", excluded: [] });
+    expect(resolved?.slug).toBe("tumor-vs-normal-moderated");
+  });
+
+  test("groups with the moderated t-test are recalculated too", () => {
+    const chosen = settings({ groups: SMOKING_IN_TUMORS, method: "moderated", out: ["s1"] });
+    const resolved = resolveComparison(M, chosen, S);
+    expect(resolved?.stored).toBeNull();
+    expect(resolved?.kwargs).toMatchObject({ method: "moderated", excluded: ["s1"] });
+    expect(resolved?.slug).toBe("current-vs-never-tumors-moderated");
   });
 
   test("a left-out sample makes it a recalculation, named after the stored comparison", () => {
@@ -178,4 +194,9 @@ test("comparisonSlug names a comparison for files", () => {
       subset: null,
     }),
   ).toBe("ex-smoker-vs-never");
+});
+
+test("withoutMethod leaves the groups, for results that don't depend on the test", () => {
+  const kwargs = pickComparison(M, null).kwargs;
+  expect(withoutMethod({ ...kwargs, method: "moderated" })).toEqual(kwargs);
 });

@@ -14,7 +14,8 @@ describe("settings in the link", () => {
     expect(parseSettings("")).toEqual(DEFAULT_SETTINGS);
   });
   test("every setting survives a round trip", () => {
-    const query = "c=tumor-vs-normal-paired&fdr=0.01&fc=1.5&x=2&y=3&color=smoking&dir=up&gene=7157";
+    const query =
+      "c=tumor-vs-normal-paired&method=moderated&fdr=0.01&fc=1.5&x=2&y=3&color=smoking&dir=up&gene=7157";
     expect(formatSettings(parseSettings(query))).toBe(query);
     expect(parseSettings(query)).toEqual({
       comparison: "tumor-vs-normal-paired",
@@ -26,6 +27,7 @@ describe("settings in the link", () => {
       direction: "up",
       gene: "7157",
       groups: null,
+      method: "moderated",
       out: [],
     });
   });
@@ -78,6 +80,19 @@ describe("settings in the link", () => {
       "out=GSM1&out=GSM3",
     );
     expect(parseSettings("out=GSM1&out=%3Cb%3E").out).toEqual(["GSM1"]);
+  });
+  test("method=moderated picks the moderated t-test; Welch's, the default, isn't written", () => {
+    expect(parseSettings("method=moderated").method).toBe("moderated");
+    expect(parseSettings("method=student").method).toBe("welch");
+    expect(formatSettings({ ...DEFAULT_SETTINGS, method: "welch" })).toBe("");
+    expect(
+      formatSettings({
+        ...DEFAULT_SETTINGS,
+        groups: { trait: "tissue", groupA: "normal", groupB: "tumor", subset: null, paired: true },
+        method: "moderated",
+        out: ["GSM2"],
+      }),
+    ).toBe("trait=tissue&b=tumor&a=normal&paired=1&method=moderated&out=GSM2");
   });
   test("the comparison comes first in the link, then the left-out samples, then the rest", () => {
     expect(

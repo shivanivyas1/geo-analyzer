@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useId, useMemo, useRef } from "react";
 import { DOWN, SAME, UP } from "../colors";
 import { type CompareKwargs, useManifest } from "../data/bundle";
-import { type ResolvedComparison, resolveComparison } from "../data/comparison";
+import { type ResolvedComparison, resolveComparison, withoutMethod } from "../data/comparison";
 import { comparisons, useJson } from "../data/results";
 import type { CompareResult, GeneResult, Genes, Samples } from "../data/types";
 import { useResult } from "../data/useResult";
@@ -307,9 +307,10 @@ function GenePlot({
   geneId: string;
   symbol: string;
 }) {
+  // The plot doesn't depend on the test, so both tests share one call.
   const call = usePythonCall<GeneResult>(accession, "gene", {
     gene_id: geneId,
-    comparison: kwargs,
+    comparison: withoutMethod(kwargs),
   });
   const python = usePythonStatus();
   const ready = call.status === "ready" ? call.value : null;
