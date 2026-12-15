@@ -17,7 +17,13 @@ export default defineConfig({
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "firefox", use: { ...devices["Desktop Firefox"] } },
-    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+    {
+      name: "webkit",
+      use: { ...devices["Desktop Safari"] },
+      // Linux WebKit in CI runs these pages many times slower than WebKit on a Mac (a
+      // recalculation: 3.5 s there, 0.4 s here), so there it waits longer for each change.
+      ...(process.env.CI ? { expect: { timeout: 15_000 } } : {}),
+    },
   ],
   webServer: externalUrl
     ? undefined
