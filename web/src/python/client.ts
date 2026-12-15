@@ -90,7 +90,10 @@ export class PythonClient {
 
   /** Downloads a GEO series from NCBI and prepares it in Python. Once it has opened,
    *  loadBundle(accession) answers without asking the worker. */
-  openGeo(accession: string, onProgress: (progress: OpeningProgress) => void): Promise<OpenedSeries> {
+  openGeo(
+    accession: string,
+    onProgress: (progress: OpeningProgress) => void,
+  ): Promise<OpenedSeries> {
     const sent = this.send<OpenedSeries>({ type: "open-geo", accession }, onProgress);
     sent.then(
       ({ manifest }) =>

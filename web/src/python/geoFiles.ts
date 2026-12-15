@@ -3,7 +3,7 @@
 export const GEO_BASE = "https://ftp.ncbi.nlm.nih.gov/geo";
 /** The largest compressed series matrix the browser opens (MB = 1,000,000 bytes). Set from
  *  the memory GSE32863 uses in Pyodide (npm run check:geo). */
-export const MAX_SERIES_BYTES = 60_000_000;
+export const MAX_SERIES_BYTES = 100_000_000;
 export const SERIES_ACCESSION = /^GSE\d+$/;
 
 /** NCBI's folder for an accession: GSE32863 → GSE32nnn, GSE123 → GSEnnn, GPL570 → GPLnnn. */

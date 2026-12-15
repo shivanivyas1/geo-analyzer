@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome ci .",
     "check:pyodide": "node scripts/pyodide-check.mjs public",
-    "e2e": "BASE_PATH=/geo-analyzer/ npm run build && playwright test"
+    "e2e": "BASE_PATH=/geo-analyzer/ npm run build && playwright test",
+    "check:geo": "node scripts/geo-check.mjs ../data/raw public"
   },
   "dependencies": {
     "echarts": "6.1.0",

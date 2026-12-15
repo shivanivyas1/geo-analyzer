@@ -22,5 +22,7 @@ test("a folder listing gives its matrix files and their platforms", () => {
 });
 
 test("a too-large series names its size and the limit", () => {
-  expect(messages.tooLarge("GSE8", 61_000_000)).toMatch(/^GSE8's series matrix is 61 MB\./);
+  expect(messages.tooLarge("GSE8", 101_000_000)).toBe(
+    "GSE8's series matrix is 101 MB. The browser can open series up to 100 MB.",
+  );
 });

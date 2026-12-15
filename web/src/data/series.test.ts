@@ -5,11 +5,16 @@ import { createSeriesStore } from "./series";
 
 function fakeClient() {
   const calls: { accession: string; onProgress: (p: OpeningProgress) => void }[] = [];
-  const answers = new Map<string, { resolve: (v: OpenedSeries) => void; reject: (e: Error) => void }>();
+  const answers = new Map<
+    string,
+    { resolve: (v: OpenedSeries) => void; reject: (e: Error) => void }
+  >();
   const client = {
     openGeo: (accession: string, onProgress: (p: OpeningProgress) => void) => {
       calls.push({ accession, onProgress });
-      return new Promise<OpenedSeries>((resolve, reject) => answers.set(accession, { resolve, reject }));
+      return new Promise<OpenedSeries>((resolve, reject) =>
+        answers.set(accession, { resolve, reject }),
+      );
     },
     forget: vi.fn(),
   };

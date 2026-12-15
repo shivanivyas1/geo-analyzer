@@ -24,7 +24,10 @@ const STARTING: Opening = {
 const OPEN: Opening = { state: "open" };
 
 interface SeriesClient {
-  openGeo(accession: string, onProgress: (progress: OpeningProgress) => void): Promise<OpenedSeries>;
+  openGeo(
+    accession: string,
+    onProgress: (progress: OpeningProgress) => void,
+  ): Promise<OpenedSeries>;
   forget(accession: string): void;
 }
 

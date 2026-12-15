@@ -8,7 +8,7 @@ import { gzipSync } from "node:zlib";
 const APP_BUDGET = 600_000; // everything outside data/, gzipped
 // data/, gzipped: GitHub Pages sends both .json and .f32 files gzipped (checked 2026-12-12).
 const DATA_BUDGET = 8_000_000;
-const REQUIRED = ["data/GSE10072/manifest.json", "py/geo_analyzer.whl"];
+const REQUIRED = ["data/GSE10072/manifest.json", "data/gene_sets.json", "py/geo_analyzer.whl"];
 
 const dist = process.argv[2];
 if (!dist || !existsSync(dist)) {
