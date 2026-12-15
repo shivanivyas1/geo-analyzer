@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { assetUrl } from "../assetUrl";
 import type { CompareKwargs, Manifest } from "./bundle";
+import { isDownloaded, seriesStore } from "./series";
 
 /** Downloads one of a bundle's JSON files. */
 export async function fetchJson<T>(
@@ -23,13 +24,27 @@ export async function fetchJson<T>(
 // that opens again draws at once.
 const requests = new Map<string, Promise<unknown>>();
 const finished = new Map<string, unknown>();
+seriesStore.onForget((accession) => {
+  for (const map of [requests, finished]) {
+    for (const key of [...map.keys()]) if (key.startsWith(`${accession}/`)) map.delete(key);
+  }
+});
+
+/** A file of a GEO series opened on this page. */
+async function seriesFile<T>(accession: string, file: string): Promise<T> {
+  const { files } = await seriesStore.open(accession);
+  if (!(file in files)) throw new Error(`Couldn't load ${file}.`);
+  return files[file] as T;
+}
 
 /** A bundle file, downloaded once and shared. */
 export function loadJson<T>(accession: string, file: string): Promise<T> {
   const key = `${accession}/${file}`;
   let pending = requests.get(key);
   if (!pending) {
-    const started = fetchJson<T>(accession, file);
+    const started = isDownloaded(accession)
+      ? seriesFile<T>(accession, file)
+      : fetchJson<T>(accession, file);
     started.then(
       (value) => finished.set(key, value),
       () => {

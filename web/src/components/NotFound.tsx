@@ -1,4 +1,3 @@
-import { DEMO_ACCESSION } from "../route";
 import { TopBar } from "./TopBar";
 
 export function NotFound() {
@@ -10,8 +9,7 @@ export function NotFound() {
           Page not found
         </h1>
         <p className="mt-3 font-serif text-lg text-ink-2">
-          This link doesn't match a page in GEO Analyzer. In this version only the {DEMO_ACCESSION}{" "}
-          demo is available.
+          This link doesn't match a page in GEO Analyzer.
         </p>
         <a
           href="#/"

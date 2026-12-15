@@ -1,9 +1,16 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { SERIES_ACCESSION } from "./python/geoFiles";
 import { DEFAULT_SETTINGS, formatSettings, parseSettings, type Settings } from "./settings";
 import { STEPS, type StepId } from "./steps/steps";
 
-/** The only dataset in M2. M7 lets people open others. */
+/** The demo dataset, shipped with the site. Any other GEO series is downloaded from NCBI. */
 export const DEMO_ACCESSION = "GSE10072";
+
+/** A typed accession, trimmed and upper-cased; null unless it looks like GSE32863. */
+export function normalizeAccession(text: string): string | null {
+  const accession = text.trim().toUpperCase();
+  return SERIES_ACCESSION.test(accession) ? accession : null;
+}
 
 /** What the location hash points at: "#/", or "#/<accession>/<step>" with optional "?settings". */
 export type Route =
@@ -29,7 +36,7 @@ export function parseHash(hash: string): Route {
   if (parts.length === 0) return { kind: "start" };
 
   const [accession, step = "data", ...extra] = parts;
-  if (accession !== DEMO_ACCESSION || extra.length > 0 || !isStepId(step)) {
+  if (!SERIES_ACCESSION.test(accession) || extra.length > 0 || !isStepId(step)) {
     return { kind: "not-found" };
   }
   return { kind: "step", accession, step, settings: parseSettings(query) };

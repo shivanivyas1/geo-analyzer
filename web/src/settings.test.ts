@@ -69,10 +69,15 @@ describe("settings in the link", () => {
     expect(settings.comparison).toBeNull();
     expect(settings.groups?.trait).toBe("sex");
   });
-  test("a comparison missing a group, or with an odd trait name, is ignored", () => {
+  test("a comparison missing a group is ignored", () => {
     expect(parseSettings("trait=sex&b=male").groups).toBeNull();
-    expect(parseSettings("trait=Sex!&b=male&a=female").groups).toBeNull();
     expect(parseSettings("trait=sex&b=male&a=female&within=tumor").groups?.subset).toBeNull();
+  });
+  test("a series' own field names, with spaces and capitals, survive the link", () => {
+    const settings = parseSettings("trait=Smoking+Status&b=current&a=never&color=Smoking+Status");
+    expect(settings.groups).toMatchObject({ trait: "Smoking Status", groupA: "never", groupB: "current" });
+    expect(settings.color).toBe("Smoking Status");
+    expect(parseSettings(formatSettings(settings))).toEqual(settings);
   });
   test("left-out samples are listed one by one, sorted and without repeats", () => {
     expect(parseSettings("out=GSM3&out=GSM1&out=GSM3").out).toEqual(["GSM1", "GSM3"]);

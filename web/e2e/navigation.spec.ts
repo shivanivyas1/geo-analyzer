@@ -27,7 +27,7 @@ test("a shared link opens its step directly", async ({ page }) => {
 });
 
 test("a mistyped link shows 'Page not found' with a way back", async ({ page }) => {
-  for (const hash of ["#/GSE10072/qualty", "#/GSE99999/data"]) {
+  for (const hash of ["#/GSE10072/qualty", "#/XYZ/data"]) {
     await page.goto(`./${hash}`);
     await expect(h1(page, "Page not found")).toBeVisible();
   }

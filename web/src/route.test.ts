@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { DEMO_ACCESSION, parseHash, toHash } from "./route";
+import { DEMO_ACCESSION, normalizeAccession, parseHash, toHash } from "./route";
 import { DEFAULT_SETTINGS } from "./settings";
 import { STEPS } from "./steps/steps";
 
@@ -36,10 +36,16 @@ describe("parseHash", () => {
       settings: { ...DEFAULT_SETTINGS, fold: 1.5 },
     });
   });
-  test("unknown steps, other datasets and extra parts are not found", () => {
+  test("any GEO series accession is a dataset; a lower-case or other name isn't", () => {
+    expect(parseHash("#/GSE32863/data")).toMatchObject({ kind: "step", accession: "GSE32863" });
+    expect(normalizeAccession(" gse32863 ")).toBe("GSE32863");
+    expect(normalizeAccession("GDS123")).toBeNull();
+  });
+  test("unknown steps, odd datasets and extra parts are not found", () => {
     for (const hash of [
       "#/GSE10072/qualty",
-      "#/GSE99999/data",
+      "#/gse32863/data",
+      "#/XYZ/data",
       "#/GSE10072/data/extra",
       "#/about",
     ]) {

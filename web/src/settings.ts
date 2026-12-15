@@ -65,7 +65,8 @@ export const FOLD_CHOICES = [
 
 const DIRECTIONS: readonly Direction[] = ["up", "down", "all"];
 const MAX_PC = 10;
-const TRAIT = /^[a-z_]+$/;
+/** A sample field: the demo's traits, or any field a GEO series lists ("Smoking Status"). */
+const TRAIT = /^.{1,100}$/;
 const GROUP = /^.{1,100}$/;
 const SAMPLE = /^[A-Za-z0-9_.-]{1,40}$/;
 
@@ -141,7 +142,7 @@ export function parseSettings(query: string): Settings {
       ) ?? DEFAULT_SETTINGS.fold,
     pcX,
     pcY,
-    color: matching(params.get("color"), /^[a-z_]+$/),
+    color: matching(params.get("color"), TRAIT),
     direction: DIRECTIONS.find((allowed) => allowed === direction) ?? DEFAULT_SETTINGS.direction,
     gene: matching(params.get("gene"), /^\d+$/),
   };

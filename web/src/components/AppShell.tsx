@@ -8,6 +8,7 @@ import {
   storedPathways,
   useJson,
 } from "../data/results";
+import { useOpening } from "../data/series";
 import type { Samples } from "../data/types";
 import { python } from "../python";
 import { prefetchPython } from "../python/results";
@@ -16,6 +17,7 @@ import { type Route, toHash } from "../route";
 import { log2Cutoff, type Settings } from "../settings";
 import { STEPS, stepById } from "../steps/steps";
 import { loadGenePanel } from "./genePanelLoader";
+import { SeriesGate } from "./SeriesGate";
 import { StepErrorBoundary } from "./StepErrorBoundary";
 import { TopBar } from "./TopBar";
 
@@ -47,6 +49,7 @@ export function AppShell({ route, children }: { route: StepRoute; children: Reac
   }, []);
   usePrefetch(route);
   useStartSelfCheck(route.accession);
+  const opened = useOpening(route.accession).state === "open";
 
   return (
     <>
@@ -131,9 +134,9 @@ export function AppShell({ route, children }: { route: StepRoute; children: Reac
         <main className="min-w-0 flex-1 px-4 pt-6 pb-12 sm:px-8 md:px-9 md:pt-7 print:p-0">
           {/* Keyed by step, so moving to another step clears an error. */}
           <StepErrorBoundary key={route.step} step={current}>
-            {children}
+            <SeriesGate accession={route.accession}>{children}</SeriesGate>
             {/* Inside the boundary, so a panel that can't load after a deploy offers a reload. */}
-            {route.settings.gene && (
+            {route.settings.gene && opened && (
               <Suspense fallback={null}>
                 <GenePanel
                   key={route.settings.gene}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { assetUrl } from "../assetUrl";
 import type { Method } from "../settings";
+import { isDownloaded, seriesStore } from "./series";
 
 /** The bundle format this version reads (geo_analyzer.bundle.BUNDLE_FORMAT_VERSION). */
 export const BUNDLE_FORMAT_VERSION = 4;
@@ -129,14 +130,24 @@ export async function fetchManifest(
   return manifest as Manifest;
 }
 
-// One request per dataset per page load, shared by every component that needs it.
+// One request per dataset per page load, shared by every component that needs it. A GEO
+// series' manifest comes from the series store; a failed one isn't kept, so Try again works.
 const requests = new Map<string, Promise<Manifest>>();
+seriesStore.onForget((accession) => requests.delete(accession));
 
 function requestManifest(accession: string): Promise<Manifest> {
   let request = requests.get(accession);
   if (!request) {
-    request = fetchManifest(accession);
-    requests.set(accession, request);
+    const started = isDownloaded(accession)
+      ? seriesStore.open(accession).then((opened) => opened.manifest)
+      : fetchManifest(accession);
+    started.catch(() => {
+      if (isDownloaded(accession) && requests.get(accession) === started) {
+        requests.delete(accession);
+      }
+    });
+    requests.set(accession, started);
+    request = started;
   }
   return request;
 }
