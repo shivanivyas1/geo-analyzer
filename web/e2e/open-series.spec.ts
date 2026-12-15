@@ -63,7 +63,9 @@ test("a downloaded series' steps work on its own fields", async ({ page, context
     { timeout: 60_000 },
   );
   await expect(page.getByTestId("sample-fields")).toContainText("Smoking Status");
-  await expect(page.getByTestId("sample-table").getByRole("columnheader", { name: "Title" })).toBeVisible();
+  await expect(
+    page.getByTestId("sample-table").getByRole("columnheader", { name: "Title" }),
+  ).toBeVisible();
 
   await page.goto("./#/GSE900001/compare?trait=Smoking+Status&b=current&a=never");
   await expect(page.getByRole("main")).toContainText("current vs never", { timeout: 60_000 });

@@ -1,5 +1,6 @@
+import { type FormEvent, useId, useState } from "react";
 import { useManifest } from "../data/bundle";
-import { DEMO_ACCESSION, toHash } from "../route";
+import { DEMO_ACCESSION, normalizeAccession, toHash } from "../route";
 
 const DEMO_HREF = toHash({ kind: "step", accession: DEMO_ACCESSION, step: "data" });
 
@@ -33,10 +34,7 @@ export function StartPage() {
               </span>
             </a>
           </li>
-          <ComingLater
-            title="Load a GEO dataset"
-            text="Type an accession; your browser downloads it from NCBI."
-          />
+          <OpenSeries />
           <ComingLater
             title="Use your own file"
             text="An expression table plus a sample sheet. It never leaves your computer."
@@ -48,6 +46,62 @@ export function StartPage() {
         An educational research tool, not for diagnosis.
       </footer>
     </>
+  );
+}
+
+/** Opens any GEO series by its accession; GSE10072 opens the demo. */
+function OpenSeries() {
+  const [text, setText] = useState("");
+  const [invalid, setInvalid] = useState(false);
+  const id = useId();
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const accession = normalizeAccession(text);
+    if (!accession) {
+      setInvalid(true);
+      return;
+    }
+    window.location.hash = toHash({ kind: "step", accession, step: "data" });
+  };
+  return (
+    <li className="flex h-full flex-col rounded-ctl border-[1.5px] border-ink bg-white p-5">
+      <form onSubmit={submit} noValidate className="flex h-full flex-col">
+        <label htmlFor={`${id}-accession`} className="text-lg font-semibold text-ink">
+          Open a GEO series
+        </label>
+        <span id={`${id}-help`} className="mt-1.5 text-ink-2">
+          Human, one-colour microarrays. Your browser downloads the files from NCBI.
+        </span>
+        <span className="mt-auto flex gap-2 pt-5">
+          <input
+            id={`${id}-accession`}
+            value={text}
+            onChange={(event) => {
+              setText(event.target.value);
+              setInvalid(false);
+            }}
+            placeholder="GSE32863"
+            aria-label="GEO series accession"
+            aria-invalid={invalid}
+            aria-describedby={invalid ? `${id}-error` : `${id}-help`}
+            autoComplete="off"
+            spellCheck={false}
+            className="w-full min-w-0 rounded-ctl border border-line-strong bg-white px-3 py-1.5 text-ink placeholder:text-ink-3 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink"
+          />
+          <button
+            type="submit"
+            className="rounded-ctl bg-ink px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-ink/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          >
+            Open
+          </button>
+        </span>
+        {invalid && (
+          <span id={`${id}-error`} className="mt-2 text-sm text-ink">
+            A GEO series accession looks like GSE32863.
+          </span>
+        )}
+      </form>
+    </li>
   );
 }
 
