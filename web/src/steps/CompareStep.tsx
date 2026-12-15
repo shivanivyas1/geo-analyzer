@@ -19,7 +19,7 @@ import type { CompareResult, Genes, Samples } from "../data/types";
 import { useResult } from "../data/useResult";
 import { formatCount, formatFixed, formatP, formatSigned } from "../format";
 import { useSettings } from "../route";
-import { FDR_CHOICES, FOLD_CHOICES, log2Cutoff, type Settings } from "../settings";
+import { FDR_CHOICES, FOLD_CHOICES, log2Cutoff, type Method, type Settings } from "../settings";
 import { type Cell, filterRows, pageOf, type SortDirection, sortRows } from "../table";
 import { useLast } from "../useLast";
 import { ComparisonPicker } from "./ComparisonPicker";
@@ -29,6 +29,7 @@ import {
   countChanged,
   describeResults,
   leftOutClause,
+  priorNote,
   resultsCsv,
 } from "./compare";
 import {
@@ -57,6 +58,14 @@ export function CompareStep({ accession }: { accession: string }) {
       {manifest && <CompareGroups accession={accession} manifest={manifest} />}
     </>
   );
+}
+
+/** The tests, named as Compare's sentence reads them. */
+function methodChoices(paired: boolean): { value: Method; label: string }[] {
+  return [
+    { value: "welch", label: paired ? "the paired t-test" : "Welch's t-test" },
+    { value: "moderated", label: "limma's moderated t-test" },
+  ];
 }
 
 function CompareGroups({ accession, manifest }: { accession: string; manifest: Manifest }) {
@@ -142,6 +151,14 @@ function CompareGroups({ accession, manifest }: { accession: string; manifest: M
             samples={samples.data}
             resolved={resolved}
             change={change}
+          />
+          . Test each gene with{" "}
+          <InlineSelect
+            label="Test"
+            testId="test-method"
+            value={settings.method}
+            options={methodChoices(resolved.kwargs.paired)}
+            onChange={(method) => change({ method })}
           />
           . A gene counts as changed when its FDR is below{" "}
           <InlineSelect
@@ -236,24 +253,31 @@ function Results({
 
   return (
     <>
-      <p
-        data-testid="change-summary"
-        aria-live="polite"
-        className="max-w-[68ch] font-serif text-[18px] leading-relaxed text-ink"
-      >
-        {counts.all === 0 ? (
-          <>None of the {formatCount(result.tested)} tested genes changed at these cutoffs.</>
-        ) : (
-          <>
-            <b className="font-semibold">{formatCount(counts.all)}</b> of{" "}
-            {formatCount(result.tested)} tested genes changed:{" "}
-            <b className="font-semibold">{formatCount(counts.up)}</b> higher in {groupB},{" "}
-            <b className="font-semibold">{formatCount(counts.down)}</b> higher in {groupA}.
-          </>
+      <div className="grid gap-2">
+        <p
+          data-testid="change-summary"
+          aria-live="polite"
+          className="max-w-[68ch] font-serif text-[18px] leading-relaxed text-ink"
+        >
+          {counts.all === 0 ? (
+            <>None of the {formatCount(result.tested)} tested genes changed at these cutoffs.</>
+          ) : (
+            <>
+              <b className="font-semibold">{formatCount(counts.all)}</b> of{" "}
+              {formatCount(result.tested)} tested genes changed:{" "}
+              <b className="font-semibold">{formatCount(counts.up)}</b> higher in {groupB},{" "}
+              <b className="font-semibold">{formatCount(counts.down)}</b> higher in {groupA}.
+            </>
+          )}
+          {untested > 0 &&
+            ` ${formatCount(untested)} ${untested === 1 ? "gene wasn't" : "genes weren't"} tested; the downloaded table says why.`}
+        </p>
+        {result.prior && (
+          <p data-testid="prior-note" className="max-w-[68ch] text-ink-2">
+            {priorNote(result.prior, result.tested)}
+          </p>
         )}
-        {untested > 0 &&
-          ` ${formatCount(untested)} ${untested === 1 ? "gene wasn't" : "genes weren't"} tested; the downloaded table says why.`}
-      </p>
+      </div>
 
       <Figure
         title="Volcano plot."

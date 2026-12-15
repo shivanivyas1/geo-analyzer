@@ -120,6 +120,7 @@ function Report({ accession, manifest }: { accession: string; manifest: Manifest
     browserPython,
     comparisonInBrowser,
     selfCheck: check.state === "passed" || check.state === "failed" ? check.state : null,
+    prior: result.data?.prior ?? null,
   });
   const save = downloadText;
   const shaped = {

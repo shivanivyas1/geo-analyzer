@@ -1,6 +1,7 @@
 import { type CsvField, toCsv } from "../csv";
 import type { CompareKwargs } from "../data/bundle";
 import type { CompareResult, Genes } from "../data/types";
+import { formatCount } from "../format";
 import { sortRows } from "../table";
 
 /** The Compare step's display logic. Python computed every statistic; this only sorts genes
@@ -60,6 +61,17 @@ export function comparisonLabel(kwargs: CompareKwargs): string {
   for (const value of Object.values(kwargs.subset ?? {})) label += `, ${value} samples only`;
   if (kwargs.method === "moderated") label += ", moderated t-test";
   return label;
+}
+
+/** What the moderated t-test's prior did, for a sentence under the change summary. */
+export function priorNote(prior: NonNullable<CompareResult["prior"]>, tested: number): string {
+  const genes = formatCount(tested);
+  if (prior.df === null)
+    return `The ${genes} tested genes' variances were so alike that each gene was tested with their shared variance.`;
+  if (prior.df === 0)
+    return "Too few genes were tested to share a variance, so each gene was tested with its own.";
+  const df = prior.df >= 10 ? formatCount(Math.round(prior.df)) : prior.df.toFixed(1);
+  return `Each gene's variance was pulled toward the typical variance of all ${genes} tested genes, which adds ${df} degrees of freedom to each gene's test.`;
 }
 
 /** " with 2 samples left out", to end a sentence about a comparison; "" when none were. A

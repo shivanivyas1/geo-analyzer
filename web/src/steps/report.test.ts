@@ -57,6 +57,7 @@ const INPUT = {
   browserPython: null,
   comparisonInBrowser: false,
   selfCheck: null,
+  prior: null,
 };
 
 test("methodsText says what was done, in order, with the numbers that matter", () => {
@@ -154,6 +155,31 @@ test("traitTestsCsv writes each trait's test against each component", () => {
   expect(traitTestsCsv(pca)).toBe(
     "trait,pc,test,statistic,p,fdr\ntissue,1,Kruskal-Wallis,78.8,6.7e-19,1.6e-17\nage,2,Spearman,-0.25,0.01,\n",
   );
+});
+
+test("methodsText names the moderated t-test and its prior", () => {
+  const moderated = (comparison: Comparison) => ({
+    ...comparison,
+    kwargs: { ...comparison.kwargs, method: "moderated" as const },
+  });
+  const prior = { df: 3.6489062933361702, variance: 0.078 };
+  expect(methodsText({ ...INPUT, comparison: moderated(COMPARISON), prior })).toContain(
+    "were compared with a moderated t-test as in limma (empirical Bayes; Smyth 2004), shrinking each gene's variance toward a prior estimated from all tested genes (3.65 prior degrees of freedom);",
+  );
+  const paired = methodsText({ ...INPUT, comparison: moderated(PAIRED), pairs: 33, prior });
+  expect(paired).toContain("a moderated paired t-test on 33 complete pairs as in limma");
+  const shared = methodsText({
+    ...INPUT,
+    comparison: moderated(COMPARISON),
+    prior: { df: null, variance: 0.078 },
+  });
+  expect(shared).toContain(
+    "as in limma (empirical Bayes; Smyth 2004), where every gene took the variance shared by all tested genes (infinite prior degrees of freedom);",
+  );
+  expect(methodsText({ ...INPUT, comparison: moderated(COMPARISON) })).toContain(
+    "a moderated t-test as in limma (empirical Bayes; Smyth 2004);",
+  );
+  expect(methodsText(INPUT)).toContain("with Welch's t-test;");
 });
 
 test("methodsText reports the self-check when results were recalculated in the browser", () => {

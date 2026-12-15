@@ -6,6 +6,7 @@ import {
   labelGenes,
   leftOutClause,
   pCutoff,
+  priorNote,
   resultsCsv,
 } from "./compare";
 import { GENES, RESULT, TUMOR_VS_NORMAL } from "./compare.fixture";
@@ -75,4 +76,17 @@ test("resultsCsv has a line per gene, untested ones included, with the result at
     "5,XIST,X inactive specific transcript,5,9,14,,,3,3,not tested: no variation in either group",
     "",
   ]);
+});
+
+test("priorNote says what the moderated t-test's prior added", () => {
+  expect(priorNote({ df: 3.6489, variance: 0.078 }, 12502)).toBe(
+    "Each gene's variance was pulled toward the typical variance of all 12,502 tested genes, which adds 3.6 degrees of freedom to each gene's test.",
+  );
+  expect(priorNote({ df: 141.2, variance: 0.2 }, 50)).toContain("adds 141 degrees of freedom");
+  expect(priorNote({ df: null, variance: 0.2 }, 50)).toBe(
+    "The 50 tested genes' variances were so alike that each gene was tested with their shared variance.",
+  );
+  expect(priorNote({ df: 0, variance: null }, 2)).toBe(
+    "Too few genes were tested to share a variance, so each gene was tested with its own.",
+  );
 });

@@ -1,6 +1,6 @@
 import { type CsvField, toCsv } from "../csv";
 import type { CompareKwargs, Manifest } from "../data/bundle";
-import type { PcaResult, QcResult, Samples } from "../data/types";
+import type { CompareResult, PcaResult, QcResult, Samples } from "../data/types";
 import { formatCount, listText } from "../format";
 import type { Direction } from "../settings";
 
@@ -22,6 +22,8 @@ export interface MethodsInput {
   comparisonInBrowser: boolean;
   /** Whether the browser's self-check matched the pipeline; null while unknown. */
   selfCheck: "passed" | "failed" | null;
+  /** The moderated t-test's prior, once Python has calculated it; else null. */
+  prior: CompareResult["prior"] | null;
 }
 
 const COLLAPSE: Record<string, string> = {
@@ -49,9 +51,10 @@ export function methodsText({
   browserPython,
   comparisonInBrowser,
   selfCheck,
+  prior,
 }: MethodsInput): string {
   const prep = manifest.preparation;
-  const { trait, group_a: a, group_b: b, subset, paired, excluded } = comparison.kwargs;
+  const { trait, group_a: a, group_b: b, subset, excluded } = comparison.kwargs;
   // Which samples the comparison used, when not every sample of the two groups.
   const scope = [
     ...Object.values(subset ?? {}).map((value) => `used only ${value} samples`),
@@ -60,7 +63,7 @@ export function methodsText({
       : []),
   ];
   const { min_size: smallest, max_size: largest } = manifest.gene_sets;
-  const test = paired ? `a paired t-test on ${pairs ?? "the"} complete pairs` : "Welch's t-test";
+  const test = testText(comparison.kwargs, pairs, prior);
   const collapse =
     COLLAPSE[prep.collapse_method] ?? `probes for one gene were combined (${prep.collapse_method})`;
   const known = new Set(SOFTWARE.map(([key]) => key));
@@ -104,6 +107,27 @@ export function methodsText({
       );
   }
   return sentences.join(" ");
+}
+
+/** The test, as methodsText names it after "compared with". */
+function testText(
+  kwargs: CompareKwargs,
+  pairs: number | null,
+  prior: CompareResult["prior"] | null,
+): string {
+  const complete = `${pairs ?? "the"} complete pairs`;
+  if (kwargs.method !== "moderated")
+    return kwargs.paired ? `a paired t-test on ${complete}` : "Welch's t-test";
+  const test = kwargs.paired ? `a moderated paired t-test on ${complete}` : "a moderated t-test";
+  let shrinkage = "";
+  if (prior?.df === null)
+    shrinkage =
+      ", where every gene took the variance shared by all tested genes (infinite prior degrees of freedom)";
+  else if (prior?.df === 0)
+    shrinkage = ", where too few genes were tested to share a variance, so each gene kept its own";
+  else if (prior)
+    shrinkage = `, shrinking each gene's variance toward a prior estimated from all tested genes (${Number(prior.df.toPrecision(3))} prior degrees of freedom)`;
+  return `${test} as in limma (empirical Bayes; Smyth 2004)${shrinkage}`;
 }
 
 /** The choices behind the report, as pretty-printed JSON, so the analysis can be redone. */
