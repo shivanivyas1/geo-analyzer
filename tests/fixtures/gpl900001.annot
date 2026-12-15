@@ -1,0 +1,38 @@
+^Annotation
+!Annotation_date = Dec 15 2026
+!Annotation_platform = GPL900001
+!Annotation_platform_title = A made-up array for tests
+!Annotation_platform_organism = Homo sapiens
+!platform_table_begin
+ID	Gene title	Gene symbol	Gene ID
+P001	gene 1	GENE1	1001
+P002	gene 2	GENE2	1002
+P003	gene 3	GENE3	1003
+P004	gene 4	GENE4	1004
+P005	gene 5	GENE5	1005
+P006	gene 6	GENE6	1006
+P007	gene 7	GENE7	1007
+P008	gene 8	GENE8	1008
+P009	gene 9	GENE9	1009
+P010	gene 10	GENE10	1010
+P011	gene 11	GENE11	1011
+P012	gene 12	GENE12	1012
+P013	gene 13	GENE13	1013
+P014	gene 14	GENE14	1014
+P015	gene 15	GENE15	1015
+P016	gene 16	GENE16	1016
+P017	gene 17	GENE17	1017
+P018	gene 18	GENE18	1018
+P019	gene 19	GENE19	1019
+P020	gene 20	GENE20	1020
+P021	gene 21	GENE21	1021
+P022	gene 22	GENE22	1022
+P023	gene 23	GENE23	1023
+P024	gene 24	GENE24	1024
+P025	gene 25	GENE25	1025
+P026	gene 26	GENE26	1026
+P027	gene 27	GENE27	1027
+P028	gene 28	GENE28	1028
+P029			
+P030	gene 29///gene 30	GENE29///GENE30	1029///1030
+!platform_table_end

@@ -102,7 +102,7 @@ def test_characteristic_named_like_a_geo_field_is_kept_apart():
     assert matrix.fields.loc["GSM1", "type"] == "RNA"
     assert matrix.characteristics.loc["GSM1", "type"] == "tumor"
     with pytest.raises(ValueError, match="clash"):
-        matrix.samples
+        _ = matrix.samples
 
 
 def test_text_without_expression_table_is_rejected():

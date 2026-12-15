@@ -1,0 +1,51 @@
+!Series_title	"A made-up lung series for tests"
+!Series_geo_accession	"GSE900001"
+!Series_pubmed_id	"12345678"
+!Series_platform_id	"GPL900001"
+
+!Sample_title	"S1 tumor"	"S1 normal"	"S2 tumor"	"S2 normal"	"S3 tumor"	"S3 normal"	"S4 tumor"	"S4 normal"
+!Sample_geo_accession	"GSM9000001"	"GSM9000002"	"GSM9000003"	"GSM9000004"	"GSM9000005"	"GSM9000006"	"GSM9000007"	"GSM9000008"
+!Sample_type	"RNA"	"RNA"	"RNA"	"RNA"	"RNA"	"RNA"	"RNA"	"RNA"
+!Sample_channel_count	"1"	"1"	"1"	"1"	"1"	"1"	"1"	"1"
+!Sample_source_name_ch1	"Lung tumor"	"Normal lung"	"Lung tumor"	"Normal lung"	"Lung tumor"	"Normal lung"	"Lung tumor"	"Normal lung"
+!Sample_organism_ch1	"Homo sapiens"	"Homo sapiens"	"Homo sapiens"	"Homo sapiens"	"Homo sapiens"	"Homo sapiens"	"Homo sapiens"	"Homo sapiens"
+!Sample_characteristics_ch1	"type: tumor"	"type: normal"	"type: tumor"	"type: normal"	"type: tumor"	"type: normal"	"type: tumor"	"type: normal"
+!Sample_characteristics_ch1	"subject: S1"	"subject: S1"	"subject: S2"	"subject: S2"	"subject: S3"	"subject: S3"	"subject: S4"	"subject: S4"
+!Sample_characteristics_ch1	"Smoking Status: never"	"Smoking Status: never"	"Smoking Status: never"	"Smoking Status: never"	"Smoking Status: current"	"Smoking Status: current"	"Smoking Status: current"	"Smoking Status: current"
+!Sample_characteristics_ch1	"age: 61"	"age: 61"	"age: 70"	"age: 70"	"age: 61"	"age: 61"	"age: 66"	"age: 66"
+!Sample_characteristics_ch1	"batch: B1"	"batch: B1"	"batch: B2"	"batch: B2"	"batch: B1"	"batch: B1"	"batch: B2"	"batch: B2"
+!Sample_characteristics_ch1	"stage: IA"	"stage: n/a"	"stage: IA"	"stage: n/a"	"stage: IA"	"stage: n/a"	"stage: IA"	"stage: n/a"
+!Sample_platform_id	"GPL900001"	"GPL900001"	"GPL900001"	"GPL900001"	"GPL900001"	"GPL900001"	"GPL900001"	"GPL900001"
+!series_matrix_table_begin
+"ID_REF"	"GSM9000001"	"GSM9000002"	"GSM9000003"	"GSM9000004"	"GSM9000005"	"GSM9000006"	"GSM9000007"	"GSM9000008"
+"P001"	8.70	7.00	9.30	7.60	9.90	8.20	10.50	8.80
+"P002"	9.40	7.70	10.00	8.30	10.60	8.90	11.20	9.50
+"P003"	10.10	8.40	10.70	9.00	11.30	9.60	11.90	6.10
+"P004"	10.80	9.10	11.40	9.70	12.00	6.20	8.50	6.80
+"P005"	11.50	9.80	8.00	6.30	8.60	6.90	9.20	7.50
+"P006"	6.10	6.40	6.70	7.00	7.30	7.60	7.90	8.20
+"P007"	6.80	7.10	7.40	7.70	8.00	8.30	8.60	8.90
+"P008"	7.50	7.80	8.10	8.40	8.70	9.00	9.30	9.60
+"P009"	8.20	8.50	8.80	9.10	9.40	9.70	10.00	6.20
+"P010"	8.90	9.20	9.50	9.80	6.00	6.30	6.60	6.90
+"P011"	9.60	9.90	6.10	6.40	6.70	7.00	7.30	7.60
+"P012"	6.20	6.50	6.80	7.10	7.40	7.70	8.00	8.30
+"P013"	6.90	7.20	7.50	7.80	8.10	8.40	8.70	9.00
+"P014"	7.60	7.90	8.20	8.50	8.80	9.10	9.40	9.70
+"P015"	8.30	8.60	8.90	9.20	9.50	9.80	6.00	6.30
+"P016"	9.00	9.30	9.60	9.90	6.10	6.40	6.70	7.00
+"P017"	9.70	10.00	6.20	6.50	6.80	7.10	7.40	7.70
+"P018"	6.30	6.60	6.90	7.20	7.50	7.80	8.10	8.40
+"P019"	7.00	7.30	7.60	7.90	8.20	8.50	8.80	9.10
+"P020"	7.70	8.00	8.30	8.60	8.90	9.20	9.50	9.80
+"P021"	8.40	8.70	9.00	9.30	9.60	9.90	6.10	6.40
+"P022"	9.10	9.40	9.70	10.00	6.20	6.50	6.80	7.10
+"P023"	9.80	6.00	6.30	6.60	6.90	7.20	7.50	7.80
+"P024"	6.40	6.70	7.00	7.30	7.60	7.90	8.20	8.50
+"P025"	7.10	7.40	7.70	8.00	8.30	8.60	8.90	9.20
+"P026"	7.80	8.10	8.40	8.70	9.00	9.30	9.60	9.90
+"P027"	8.50	8.80	9.10	9.40	9.70	10.00	6.20	6.50
+"P028"	9.20	9.50	9.80	6.00	6.30	6.60	6.90	7.20
+"P029"	9.90	6.10	6.40	6.70	7.00	7.30	7.60	7.90
+"P030"	6.50	6.80	7.10	7.40	7.70	8.00	8.30	8.60
+!series_matrix_table_end
