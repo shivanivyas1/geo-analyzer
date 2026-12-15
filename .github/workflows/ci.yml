@@ -46,6 +46,8 @@ jobs:
           path: data/raw/GSE10072
           key: geo-raw-GSE10072-v1
       - run: scripts/build_web_assets.sh
+      - name: Check the moderated t-test against limma
+        run: pytest -q tests/test_limma_reference.py
       - uses: actions/setup-node@v7
         with:
           node-version: 26
