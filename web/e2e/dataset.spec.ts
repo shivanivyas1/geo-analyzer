@@ -82,5 +82,7 @@ test("a dataset with no stored comparisons still opens its steps", async ({ page
     .getByRole("navigation", { name: "Steps" })
     .getByRole("link", { name: /Compare groups/ })
     .click();
-  await expect(page.getByRole("main")).toContainText("GSE10072 has no stored comparisons.");
+  await expect(page.getByRole("main")).toContainText(
+    "No sample field splits these samples into two groups of at least 3.",
+  );
 });

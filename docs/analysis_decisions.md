@@ -193,3 +193,20 @@ You should be able to explain each entry in an interview without notes.
   - Tumor vs normal: the same 559 changed genes (prior df 3.65), though fewer pass FDR < 0.05 alone (6,571 vs 6,648 with Welch). Paired: the same 535 (prior df 3.61).
   - Current vs never smokers, tumors only: 38 changed (25 up, 13 down) instead of 29 (prior df 3.11).
 - **Check against limma:** limma 4.1.4 (run in webR, R 4.6.0) on tumor vs normal, unpaired and paired: r = 1.000000 for t and log2FC, the same top 100 genes, every t within 5 × 10⁻¹⁰, and the same prior to 15 digits. `scripts/limma_reference.R` made the reference; `tests/test_limma_reference.py` checks it.
+
+## D21. Open any GEO series with its own sample fields
+
+- **Date:** 2026-12-15 (Milestone 7)
+- **Decision:**
+  - Any GEO series can be opened by accession. The browser downloads its series matrix and platform annotation from NCBI and prepares it with the pipeline's own Python code (M1's parsing, log2 check and probe-to-gene mapping), in Pyodide with pandas.
+  - The samples keep the fields GEO lists, as written: the source name, then each characteristic in file order. "" is missing; "n/a" stays a value. A field whose values are all numbers is numeric. The reader picks the groups to compare from these fields.
+  - The patient field is the one with at least 3 values each shared by exactly 2 samples, and none shared by more. It allows the paired test.
+  - The default comparison is the first text field with exactly two values of at least 3 samples each; failing that, the two largest values of the first field with two such values. The reference group (A) is the value naming normal, control, healthy, adjacent or non-tumor, when exactly one does; otherwise the alphabetically first.
+  - Supported: one platform, human, one-colour arrays with values in the series matrix and an NCBI annotation file, up to 100 MB compressed. Anything else gets a message saying why.
+- **Alternatives:** a hand-written mapping per series, like the demo's (D6), which doesn't scale; guessing tumor and normal from keywords, which would relabel samples silently.
+- **Why:** D6 says nothing is relabeled. Showing GEO's own fields keeps every value checkable against the GEO page, and the reader, who knows the study, picks the groups.
+- **Effect:**
+  - GSE32863 (Illumina GPL6884): 116 samples, 48,803 probes → 19,405 genes; patients linked by "subject" (57 with samples in both default groups); default Adjacent non-tumor lung (58) vs Lung adenocarcinoma (58).
+  - GSE19804 (Affymetrix GPL570): 120 samples, 54,675 probes → 20,848 genes; no patient field; default frozen tissue of adjacent normal (60) vs frozen tissue of primary tumor (60).
+  - GSE10072 opened this way gives the demo's expression matrix exactly, and its default comparison (Normal Lung Tissue vs Adenocarcinoma of the Lung) matches the demo's tumor vs normal result.
+  - Memory: 136 MB with pandas loaded, 643 MB after preparing GSE32863 (29.8 MB compressed). From real NCBI, the Data step appears about 50 s after Open, Python's loading included.
