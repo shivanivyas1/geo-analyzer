@@ -177,3 +177,17 @@ test("closing one gene's panel just as another gene is linked leaves the new pan
   await expect(page.getByRole("dialog", { name: "TP53" })).toBeVisible();
   await expect(page).toHaveURL(/gene=7157/);
 });
+
+test("with the moderated t-test, the panel's numbers follow it and its plot still comes", async ({
+  page,
+}) => {
+  await page.goto(`${SPP1}&method=moderated`);
+  const dialog = page.getByRole("dialog", { name: "SPP1" });
+  // FDR and p from the moderated t-test; Welch's FDR is 2.79 × 10⁻³⁴.
+  await expect(dialog).toContainText("5.15 × 10⁻³⁷", { timeout: 90_000 });
+  await expect(dialog).toContainText("4.53 × 10⁻⁴⁰");
+  await expect(dialog).not.toContainText("2.79 × 10⁻³⁴");
+  await expect(dialog.getByTestId("gene-plot")).toHaveAttribute("data-values", "107", {
+    timeout: 90_000,
+  });
+});

@@ -196,6 +196,22 @@ test("without Python, a link with a sample left out says so, and a stored compar
   await expect(page.getByTestId("left-out-note")).toHaveCount(0);
 });
 
+test("without Python, the moderated t-test says so, and a stored comparison goes back to Welch's", async ({
+  page,
+  context,
+}) => {
+  await context.route("https://cdn.jsdelivr.net/**", (route) => route.abort());
+  await page.goto(`${COMPARE}?method=moderated`);
+  await expect(page.getByRole("alert")).toContainText(
+    "Python couldn't load, so tissue: tumor vs normal, moderated t-test can't be calculated.",
+    { timeout: 30_000 },
+  );
+  await page.getByRole("button", { name: "tissue: tumor vs normal", exact: true }).click();
+  await expect(page.getByTestId("change-summary")).toContainText("559 of 12,502");
+  await expect(page).toHaveURL(/compare$/);
+  await expect(page.getByTestId("test-method")).toHaveValue("welch");
+});
+
 test("once Python is ready, a recalculation takes at most 3 s", async ({ page }, testInfo) => {
   await page.goto(COMPARE);
   await expect(page.getByTestId("python-status")).toHaveText("✓ Browser matches pipeline", {
