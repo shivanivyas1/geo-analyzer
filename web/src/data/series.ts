@@ -1,0 +1,114 @@
+import { useEffect, useSyncExternalStore } from "react";
+import { python } from "../python";
+import { PythonUnavailable, WorkerFailure } from "../python/client";
+import type { OpenedSeries, OpeningProgress } from "../python/protocol";
+import { DEMO_ACCESSION } from "../route";
+
+/** How many downloaded series a visit keeps; opening another drops the oldest. */
+export const KEPT_SERIES = 3;
+
+/** True for a series downloaded from NCBI on this page; the demo ships with the site. */
+export function isDownloaded(accession: string): boolean {
+  return accession !== DEMO_ACCESSION;
+}
+
+export type Opening =
+  | { state: "opening"; progress: OpeningProgress }
+  | { state: "open" }
+  | { state: "failed"; message: string; retry: boolean };
+
+const STARTING: Opening = {
+  state: "opening",
+  progress: { python: false, series: null, annotation: null, stage: "downloading" },
+};
+const OPEN: Opening = { state: "open" };
+
+interface SeriesClient {
+  openGeo(accession: string, onProgress: (progress: OpeningProgress) => void): Promise<OpenedSeries>;
+  forget(accession: string): void;
+}
+
+/** The downloaded series of this visit. One request per series, shared by every component
+ *  that asks; a failure stays until `retry`. Past `keep` series, the oldest is forgotten
+ *  everywhere (Python, the client, and whoever listens with onForget). */
+export function createSeriesStore(client: SeriesClient, keep = KEPT_SERIES) {
+  const requests = new Map<string, Promise<OpenedSeries>>();
+  const states = new Map<string, Opening>();
+  const opened: string[] = [];
+  const listeners = new Set<() => void>();
+  const forgetListeners = new Set<(accession: string) => void>();
+
+  const set = (accession: string, opening: Opening) => {
+    states.set(accession, opening);
+    for (const listener of listeners) listener();
+  };
+
+  const open = (accession: string): Promise<OpenedSeries> => {
+    const existing = requests.get(accession);
+    if (existing) return existing;
+    set(accession, STARTING);
+    const request = client.openGeo(accession, (progress) => {
+      if (requests.get(accession) === request) set(accession, { state: "opening", progress });
+    });
+    requests.set(accession, request);
+    request.then(
+      () => {
+        set(accession, OPEN);
+        opened.push(accession);
+        while (opened.length > keep) {
+          const oldest = opened.shift() as string;
+          requests.delete(oldest);
+          states.delete(oldest);
+          client.forget(oldest);
+          for (const listener of forgetListeners) listener(oldest);
+        }
+      },
+      (error: unknown) => {
+        if (requests.get(accession) !== request) return;
+        set(accession, {
+          state: "failed",
+          message:
+            error instanceof PythonUnavailable
+              ? `Opening a GEO series needs Python, which couldn't load: ${error.detail}`
+              : error instanceof Error
+                ? error.message
+                : String(error),
+          retry: error instanceof WorkerFailure && error.retry,
+        });
+      },
+    );
+    return request;
+  };
+
+  return {
+    open,
+    opening: (accession: string): Opening | undefined => states.get(accession),
+    retry(accession: string): void {
+      requests.delete(accession);
+      open(accession).catch(() => {});
+    },
+    subscribe(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    onForget(listener: (accession: string) => void): void {
+      forgetListeners.add(listener);
+    },
+  };
+}
+
+export const seriesStore = createSeriesStore(python);
+
+/** Where opening this series has got; it starts opening if it hasn't. The demo is open. */
+export function useOpening(accession: string): Opening {
+  const downloaded = isDownloaded(accession);
+  const opening = useSyncExternalStore(seriesStore.subscribe, () =>
+    downloaded ? (seriesStore.opening(accession) ?? STARTING) : OPEN,
+  );
+  useEffect(() => {
+    if (downloaded) seriesStore.open(accession).catch(() => {});
+  }, [accession, downloaded]);
+  return opening;
+}

@@ -1,16 +1,22 @@
+import { isDownloaded, seriesStore } from "../data/series";
 import { python } from ".";
 
 /** What the cache needs from the worker's client. */
 export interface PythonLike {
   loadBundle(accession: string): Promise<unknown>;
-  call<T>(name: string, kwargs?: Record<string, unknown>): Promise<T>;
+  call<T>(accession: string, name: string, kwargs?: Record<string, unknown>): Promise<T>;
 }
 
 /** Python's answers, kept for the visit and keyed by their arguments, so going back to an
  *  earlier choice is instant. One call per question, shared by every component that asks;
  *  a failed call is forgotten, so a later ask tries again. Past `limit` answers, the one used
  *  longest ago is dropped: each can hold a whole comparison. */
-export function createResultCache(client: PythonLike, limit = 24) {
+export function createResultCache(
+  client: PythonLike,
+  limit = 24,
+  /** Resolves once Python holds the dataset: the demo's bundle loaded, or a series opened. */
+  ready: (accession: string) => Promise<unknown> = (accession) => client.loadBundle(accession),
+) {
   const pending = new Map<string, Promise<unknown>>();
   const answers = new Map<string, unknown>();
   const keyOf = (accession: string, name: string, kwargs: Record<string, unknown>) =>
@@ -36,8 +42,8 @@ export function createResultCache(client: PythonLike, limit = 24) {
       let started = pending.get(key);
       if (!started) {
         const call = (async () => {
-          await client.loadBundle(accession);
-          return client.call<T>(name, kwargs);
+          await ready(accession);
+          return client.call<T>(accession, name, kwargs);
         })();
         call.then(
           (value) => remember(key, value),
@@ -50,6 +56,13 @@ export function createResultCache(client: PythonLike, limit = 24) {
       return started as Promise<T>;
     },
 
+    /** Drops a dataset's answers, when Python has dropped the dataset. */
+    forget(accession: string): void {
+      for (const map of [pending, answers]) {
+        for (const key of [...map.keys()]) if (key.startsWith(`${accession}|`)) map.delete(key);
+      }
+    },
+
     /** The answer, if it has arrived. */
     finished<T>(accession: string, name: string, kwargs: Record<string, unknown>): T | undefined {
       return answers.get(keyOf(accession, name, kwargs)) as T | undefined;
@@ -58,7 +71,10 @@ export function createResultCache(client: PythonLike, limit = 24) {
 }
 
 /** The app's answers from its one Python worker. */
-export const pythonResults = createResultCache(python);
+export const pythonResults = createResultCache(python, 24, (accession) =>
+  isDownloaded(accession) ? seriesStore.open(accession) : python.loadBundle(accession),
+);
+seriesStore.onForget((accession) => pythonResults.forget(accession));
 
 /** Starts a calculation a later step will need; its answer waits in the cache. */
 export function prefetchPython(

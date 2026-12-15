@@ -61,9 +61,10 @@ test("starts one worker and is loading until the worker is ready", () => {
 test("a call sends its name and arguments, shows 'working', and resolves with the result", async () => {
   const { worker, client } = setup();
   worker.reply(ready);
-  const result = client.call<{ ok: boolean }>("sample_quartiles", { a: 1 });
+  const result = client.call<{ ok: boolean }>("GSE10072", "sample_quartiles", { a: 1 });
   expect(worker.sent[0]).toMatchObject({
     type: "call",
+    accession: "GSE10072",
     name: "sample_quartiles",
     kwargs: { a: 1 },
   });
@@ -76,7 +77,7 @@ test("a call sends its name and arguments, shows 'working', and resolves with th
 test("a failed call rejects with the worker's message", async () => {
   const { worker, client } = setup();
   worker.reply(ready);
-  const result = client.call("sample_quartiles");
+  const result = client.call("GSE10072", "sample_quartiles");
   worker.reply({
     type: "failure",
     id: worker.lastId(),
@@ -87,10 +88,10 @@ test("a failed call rejects with the worker's message", async () => {
 
 test("if Python fails to load, waiting and later requests are rejected with the reason", async () => {
   const { worker, client } = setup();
-  const waiting = client.call("sample_quartiles");
+  const waiting = client.call("GSE10072", "sample_quartiles");
   worker.reply({ type: "status", state: "error", detail: "Failed to fetch" });
   await expect(waiting).rejects.toThrow("Python is unavailable: Failed to fetch");
-  await expect(client.call("sample_quartiles")).rejects.toThrow(
+  await expect(client.call("GSE10072", "sample_quartiles")).rejects.toThrow(
     "Python is unavailable: Failed to fetch",
   );
   expect(client.snapshot).toEqual({ state: "error", detail: "Failed to fetch" });
@@ -128,4 +129,24 @@ test("listeners hear each change, and the snapshot is the same object between ch
   unsubscribe();
   worker.reply({ type: "status", state: "error", detail: "x" });
   expect(listener).toHaveBeenCalledTimes(1);
+});
+
+test("opening a series reports progress, carries the retry flag, then needs no load", async () => {
+  const { worker, client } = setup();
+  worker.reply(ready);
+  const seen: unknown[] = [];
+  const failed = client.openGeo("GSE1", (p) => seen.push(p));
+  worker.reply({ type: "failure", id: worker.lastId(), message: "offline", retry: true });
+  await expect(failed).rejects.toMatchObject({ message: "offline", retry: true });
+
+  const opened = client.openGeo("GSE1", (p) => seen.push(p));
+  const progress = { python: true, series: null, annotation: null, stage: "reading" } as const;
+  worker.reply({ type: "progress", id: worker.lastId(), progress });
+  expect(seen).toEqual([progress]);
+  const manifest = { n_genes: 2, n_samples: 3 };
+  worker.reply({ type: "result", id: worker.lastId(), value: { manifest, files: {} } });
+  await opened;
+  const sent = worker.sent.length;
+  await expect(client.loadBundle("GSE1")).resolves.toMatchObject({ n_genes: 2 });
+  expect(worker.sent).toHaveLength(sent);
 });

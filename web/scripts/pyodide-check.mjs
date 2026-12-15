@@ -40,7 +40,7 @@ browser.load_bundle(folder);
 let failed = 0;
 for (const result of manifest.results) {
   const started = performance.now();
-  const live = browser.call(result.function, JSON.stringify(result.kwargs));
+  const live = browser.call(ACCESSION, result.function, JSON.stringify(result.kwargs));
   const ms = Math.round(performance.now() - started);
   const stored = readFileSync(join(bundleDir, result.file), "utf8");
   const found = agreement.differences(live, stored).toJs();

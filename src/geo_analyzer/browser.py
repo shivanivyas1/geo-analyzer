@@ -1,31 +1,34 @@
 """The entry points the web app's worker calls through Pyodide.
 
-The worker writes the bundle's files into a folder of Pyodide's in-memory file system, calls
-``load_bundle(folder)`` once, then ``call(name, kwargs_json)`` for each result it needs.
-Arguments and results cross between JavaScript and Python as JSON text.
+The demo: the worker writes the bundle's files into a folder of Pyodide's in-memory file
+system and calls ``load_bundle(folder)``. A GEO series: the worker downloads its files and
+calls ``inspect_series`` and then ``open_geo``, which prepares the series and keeps its
+bundle. Either way the bundle is kept under its accession, and ``call(accession, name,
+kwargs_json)`` runs one analysis on it. Arguments and results cross between JavaScript and
+Python as JSON text, and bytes as bytes or Pyodide proxies.
 
-This module and the analyses it runs import numpy, SciPy and the standard library only: the
-worker does not load pandas.
+Loading this module imports numpy, SciPy and the standard library only. ``inspect_series``
+and ``open_geo`` import pandas, which the worker loads only to open a series.
 """
 
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 from geo_analyzer.analyses import run
-from geo_analyzer.bundle import Bundle, read_bundle
+from geo_analyzer.bundle import GENE_SETS_FILE, MANIFEST_FILE, MATRIX_FILE, Bundle, read_bundle
 
-_current: Bundle | None = None
+_bundles: dict[str, Bundle] = {}
 
 
 def load_bundle(folder: str) -> str:
     """Check and keep the bundle in ``folder``. Returns its accession and shape as JSON."""
-    global _current
-    _current = None  # a failed load must not leave the previous dataset in place
     files = {path.name: path.read_bytes() for path in Path(folder).iterdir() if path.is_file()}
-    _current = read_bundle(files)
-    manifest = _current.manifest
+    bundle = read_bundle(files)
+    manifest = bundle.manifest
+    _bundles[manifest["accession"]] = bundle
     return json.dumps(
         {
             "accession": manifest["accession"],
@@ -35,9 +38,87 @@ def load_bundle(folder: str) -> str:
     )
 
 
-def call(name: str, kwargs_json: str = "{}") -> str:
-    """Run one analysis (``geo_analyzer.analyses.FUNCTIONS``) on the loaded dataset.
+def call(accession: str, name: str, kwargs_json: str = "{}") -> str:
+    """Run one analysis (``geo_analyzer.analyses.FUNCTIONS``) on a kept dataset.
     Arguments and result are JSON."""
-    if _current is None:
-        raise RuntimeError("No dataset loaded yet.")
-    return run(_current, name, json.loads(kwargs_json))
+    bundle = _bundles.get(accession)
+    if bundle is None:
+        raise RuntimeError(f"{accession} isn't loaded.")
+    return run(bundle, name, json.loads(kwargs_json))
+
+
+def forget(accession: str) -> None:
+    """Drop a kept dataset, to free its memory."""
+    _bundles.pop(accession, None)
+
+
+def inspect_series(series: object) -> str:
+    """Check a downloaded series matrix before its annotation is downloaded.
+
+    Returns ``{"platform", "title"}`` as JSON; raises a ValueError with the page's message
+    when the series isn't supported.
+    """
+    from geo_analyzer.series import check_supported, read_header
+
+    header = read_header(_bytes(series))
+    check_supported(header)
+    return json.dumps({"platform": header.platforms[0], "title": header.title})
+
+
+def open_geo(
+    accession: str,
+    series: object,
+    annotation: object,
+    gene_sets: object,
+    sources_json: str,
+    on_stage: Callable[[str], object] | None = None,
+) -> str:
+    """Prepare a downloaded series, keep its bundle, and return the page's files.
+
+    ``sources_json`` gives each input's ``url`` and ``file``:
+    ``{"series_matrix": {...}, "annotation": {"GPL570": {...}}}``. Returns
+    ``{"manifest": ..., "files": {name: parsed JSON}}`` with every JSON file the page
+    reads. ``on_stage`` hears "reading", then "results".
+    """
+    from geo_analyzer.series import prepare_series, series_bundle, source_record
+    from geo_analyzer.validation import ValidationError
+
+    series_bytes, annotation_bytes = _bytes(series), _bytes(annotation)
+    sources = json.loads(sources_json)
+    sources["series_matrix"] = source_record(**sources["series_matrix"], data=series_bytes)
+    sources["annotation"] = {
+        platform: source_record(**record, data=annotation_bytes)
+        for platform, record in sources["annotation"].items()
+    }
+    sets = json.loads(_bytes(gene_sets))
+    if on_stage:
+        on_stage("reading")
+    try:
+        prepared = prepare_series(accession, series_bytes, annotation_bytes)
+    except ValidationError as error:
+        # The page shows one line of a Python error, so every problem goes on that line.
+        raise ValueError(" ".join(error.report.errors)) from None
+    if on_stage:
+        on_stage("results")
+    manifest, files = series_bundle(
+        prepared, dict(zip(sets["name"], sets["gene_ids"], strict=True)), sources
+    )
+    _bundles[accession] = read_bundle(files)
+    skipped = {MANIFEST_FILE, MATRIX_FILE, GENE_SETS_FILE}
+    return json.dumps(
+        {
+            "manifest": manifest,
+            "files": {
+                name: json.loads(data) for name, data in files.items() if name not in skipped
+            },
+        }
+    )
+
+
+def _bytes(data: object) -> bytes:
+    """Bytes from bytes, text or a Pyodide proxy of a Uint8Array or ArrayBuffer."""
+    if isinstance(data, bytes):
+        return data
+    if isinstance(data, str):
+        return data.encode()
+    return data.to_bytes()  # type: ignore[attr-defined]

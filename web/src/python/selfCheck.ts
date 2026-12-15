@@ -34,7 +34,8 @@ export function startSelfCheck(manifest: Manifest): void {
   const { accession } = manifest;
   if (checked === accession) return;
   checked = accession;
-  if (comparisons(manifest).length === 0) {
+  // Only a bundle made by the pipeline has stored results to check the browser against.
+  if (manifest.origin !== "build" || comparisons(manifest).length === 0) {
     set({ state: "idle" });
     return;
   }
@@ -43,7 +44,7 @@ export function startSelfCheck(manifest: Manifest): void {
   const run = async () => {
     const [stored] = await Promise.all([loadJson(accession, file), python.loadBundle(accession)]);
     // Not through the answer cache: its keys are the arguments, and this one is a whole result.
-    return python.call<Answer>("self_check", { stored });
+    return python.call<Answer>(accession, "self_check", { stored });
   };
   run().then(
     ({ comparison, genes, differences }) => {

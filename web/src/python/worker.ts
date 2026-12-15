@@ -3,7 +3,21 @@
 import type { PyodideAPI } from "pyodide";
 import { assetUrl } from "../assetUrl";
 import { summarizePythonError } from "./errors";
-import { PYODIDE_VERSION, type WorkerMessage, type WorkerRequest } from "./protocol";
+import {
+  annotationUrl,
+  MAX_SERIES_BYTES,
+  matrixFiles,
+  messages,
+  platformsOf,
+  seriesFolderUrl,
+} from "./geoFiles";
+import {
+  type OpeningProgress,
+  PYODIDE_VERSION,
+  type Transfer,
+  type WorkerMessage,
+  type WorkerRequest,
+} from "./protocol";
 
 const PYODIDE_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/pyodide.mjs`;
 
@@ -18,7 +32,17 @@ const scope = self as unknown as WorkerScope;
 /** geo_analyzer.browser, as Pyodide exposes it. */
 interface BrowserModule {
   load_bundle(folder: string): string;
-  call(name: string, kwargsJson: string): string;
+  call(accession: string, name: string, kwargsJson: string): string;
+  forget(accession: string): void;
+  inspect_series(series: Uint8Array): string;
+  open_geo(
+    accession: string,
+    series: Uint8Array,
+    annotation: Uint8Array,
+    geneSets: Uint8Array,
+    sourcesJson: string,
+    onStage: (stage: string) => void,
+  ): string;
 }
 
 interface Python {
@@ -112,16 +136,182 @@ async function loadBundle({ pyodide, browser }: Python, accession: string): Prom
   return JSON.parse(browser.load_bundle(folder));
 }
 
+/** A failure the page shows as it is; `retry` says whether trying again may help. */
+class OpenFailure extends Error {
+  constructor(
+    message: string,
+    readonly retry: boolean,
+  ) {
+    super(message);
+  }
+}
+
+let pandas: Promise<void> | undefined;
+
+/** pandas, loaded once, only when a series is opened. Retried like NumPy and SciPy. */
+function loadPandas({ pyodide }: Python): Promise<void> {
+  pandas ??= (async () => {
+    const missing = () => !("pandas" in pyodide.loadedPackages);
+    await pyodide.loadPackage("pandas");
+    if (missing()) await pyodide.loadPackage("pandas");
+    if (missing()) throw new OpenFailure(messages.pandasFailed, true);
+  })();
+  pandas.catch(() => {
+    pandas = undefined;
+  });
+  return pandas;
+}
+
+async function fetchNcbi(url: string, file: string, notFound: string): Promise<Response> {
+  let response: Response;
+  try {
+    response = await fetch(url);
+  } catch {
+    throw new OpenFailure(messages.downloadFailed(file, "network error"), true);
+  }
+  if (response.status === 404) throw new OpenFailure(notFound, false);
+  if (!response.ok) {
+    throw new OpenFailure(messages.downloadFailed(file, `HTTP ${response.status}`), true);
+  }
+  return response;
+}
+
+/** The body of a response, reporting progress at most every 100 ms. */
+async function readBody(
+  response: Response,
+  file: string,
+  onTransfer: (transfer: Transfer) => void,
+): Promise<Uint8Array> {
+  const length = Number(response.headers.get("Content-Length"));
+  const total = Number.isFinite(length) && length > 0 ? length : null;
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  let reported = 0;
+  try {
+    const reader = (response.body as ReadableStream<Uint8Array>).getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      received += value.length;
+      if (Date.now() - reported >= 100) {
+        reported = Date.now();
+        onTransfer({ received, total, done: false });
+      }
+    }
+  } catch {
+    throw new OpenFailure(messages.downloadFailed(file, "network error"), true);
+  }
+  const bytes = new Uint8Array(received);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  onTransfer({ received, total, done: true });
+  return bytes;
+}
+
+async function openGeo(id: number, accession: string): Promise<unknown> {
+  const progress: OpeningProgress = {
+    python: false,
+    series: null,
+    annotation: null,
+    stage: "downloading",
+  };
+  const report = (change: Partial<OpeningProgress>) => {
+    Object.assign(progress, change);
+    post({ type: "progress", id, progress: { ...progress } });
+  };
+  const ready = (async () => {
+    const loaded = await python;
+    await loadPandas(loaded);
+    report({ python: true });
+    return loaded;
+  })();
+  ready.catch(() => {});
+
+  const folder = seriesFolderUrl(accession);
+  const listing = await fetchNcbi(
+    folder,
+    `the file list of ${accession}`,
+    messages.noSeries(accession),
+  );
+  const files = matrixFiles(await listing.text());
+  if (files.length === 0) throw new OpenFailure(messages.noMatrix(accession), false);
+  if (files.length > 1) {
+    throw new OpenFailure(messages.severalPlatforms(accession, platformsOf(files)), false);
+  }
+  const [file] = files;
+  const matrix = await fetchNcbi(`${folder}${file}`, file, messages.noMatrix(accession));
+  const length = Number(matrix.headers.get("Content-Length"));
+  if (length > MAX_SERIES_BYTES) {
+    await matrix.body?.cancel();
+    throw new OpenFailure(messages.tooLarge(accession, length), false);
+  }
+  const series = await readBody(matrix, file, (transfer) => report({ series: transfer }));
+
+  const { browser } = await ready;
+  const { platform } = JSON.parse(browser.inspect_series(series)) as { platform: string };
+  const annotationFile = `${platform}.annot.gz`;
+  report({ annotation: { platform, received: 0, total: null, done: false } });
+  const [annotation, geneSets] = await Promise.all([
+    fetchNcbi(annotationUrl(platform), annotationFile, messages.noAnnotation(platform)).then(
+      (response) =>
+        readBody(response, annotationFile, (transfer) =>
+          report({ annotation: { ...transfer, platform } }),
+        ),
+    ),
+    fetch(assetUrl("data/gene_sets.json"))
+      .catch(() => {
+        throw new OpenFailure(messages.geneSetsFailed("network error"), true);
+      })
+      .then(async (response) => {
+        if (!response.ok) {
+          throw new OpenFailure(messages.geneSetsFailed(`HTTP ${response.status}`), true);
+        }
+        return new Uint8Array(await response.arrayBuffer());
+      }),
+  ]);
+
+  const sources = {
+    series_matrix: { url: `${folder}${file}`, file },
+    annotation: { [platform]: { url: annotationUrl(platform), file: annotationFile } },
+  };
+  const opened = browser.open_geo(
+    accession,
+    series,
+    annotation,
+    geneSets,
+    JSON.stringify(sources),
+    (stage) => report({ stage: stage as OpeningProgress["stage"] }),
+  );
+  return JSON.parse(opened);
+}
+
 async function handle(request: WorkerRequest): Promise<void> {
   try {
-    const loaded = await python; // every request waits for loading to finish
-    const value =
-      request.type === "load-bundle"
-        ? await loadBundle(loaded, request.accession)
-        : JSON.parse(loaded.browser.call(request.name, JSON.stringify(request.kwargs)));
+    let value: unknown = null;
+    if (request.type === "open-geo") {
+      value = await openGeo(request.id, request.accession);
+    } else {
+      const loaded = await python; // every request waits for loading to finish
+      if (request.type === "load-bundle") value = await loadBundle(loaded, request.accession);
+      else if (request.type === "forget") loaded.browser.forget(request.accession);
+      else {
+        value = JSON.parse(
+          loaded.browser.call(request.accession, request.name, JSON.stringify(request.kwargs)),
+        );
+      }
+    }
     post({ type: "result", id: request.id, value });
   } catch (error) {
-    post({ type: "failure", id: request.id, message: messageOf(error) });
+    post({
+      type: "failure",
+      id: request.id,
+      message: error instanceof OpenFailure ? error.message : messageOf(error),
+      retry: error instanceof OpenFailure && error.retry,
+    });
   }
 }
 

@@ -1,10 +1,41 @@
-import type { BundleInfo, PythonState, WorkerLike, WorkerMessage, WorkerRequest } from "./protocol";
+import type {
+  BundleInfo,
+  OpenedSeries,
+  OpeningProgress,
+  PythonState,
+  WorkerLike,
+  WorkerMessage,
+  WorkerRequest,
+} from "./protocol";
 
 type Snapshot = { state: PythonState; detail: string };
-type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void };
+type Pending = {
+  resolve: (value: unknown) => void;
+  reject: (error: Error) => void;
+  onProgress?: (progress: OpeningProgress) => void;
+};
 type NewRequest =
   | { type: "load-bundle"; accession: string }
-  | { type: "call"; name: string; kwargs: Record<string, unknown> };
+  | { type: "open-geo"; accession: string }
+  | { type: "forget"; accession: string }
+  | { type: "call"; accession: string; name: string; kwargs: Record<string, unknown> };
+
+/** A request the worker answered with a failure; `retry` says whether trying again may help. */
+export class WorkerFailure extends Error {
+  constructor(
+    message: string,
+    readonly retry: boolean,
+  ) {
+    super(message);
+  }
+}
+
+/** Python couldn't start, so no request can be answered. */
+export class PythonUnavailable extends Error {
+  constructor(readonly detail: string) {
+    super(`Python is unavailable: ${detail}`);
+  }
+}
 
 /** The page's side of the Python worker: it sends requests, matches replies to them, and
  *  tracks whether Python is loading, ready, working or unavailable. */
@@ -57,17 +88,43 @@ export class PythonClient {
     return request;
   }
 
-  /** Runs one of geo_analyzer.analyses.FUNCTIONS on the loaded dataset. */
-  call<T>(name: string, kwargs: Record<string, unknown> = {}): Promise<T> {
-    return this.send<T>({ type: "call", name, kwargs });
+  /** Downloads a GEO series from NCBI and prepares it in Python. Once it has opened,
+   *  loadBundle(accession) answers without asking the worker. */
+  openGeo(accession: string, onProgress: (progress: OpeningProgress) => void): Promise<OpenedSeries> {
+    const sent = this.send<OpenedSeries>({ type: "open-geo", accession }, onProgress);
+    sent.then(
+      ({ manifest }) =>
+        this.bundles.set(
+          accession,
+          Promise.resolve({ accession, n_genes: manifest.n_genes, n_samples: manifest.n_samples }),
+        ),
+      () => {},
+    );
+    return sent;
   }
 
-  private send<T>(request: NewRequest): Promise<T> {
+  /** Drops a dataset here and in Python, to free its memory. */
+  forget(accession: string): void {
+    this.bundles.delete(accession);
+    if (this.worker && this.loaded !== "error") {
+      this.send({ type: "forget", accession }).catch(() => {});
+    }
+  }
+
+  /** Runs one of geo_analyzer.analyses.FUNCTIONS on a loaded dataset. */
+  call<T>(accession: string, name: string, kwargs: Record<string, unknown> = {}): Promise<T> {
+    return this.send<T>({ type: "call", accession, name, kwargs });
+  }
+
+  private send<T>(
+    request: NewRequest,
+    onProgress?: (progress: OpeningProgress) => void,
+  ): Promise<T> {
     if (this.loaded === "error") return Promise.reject(this.unavailable());
     this.start();
     const id = this.nextId++;
     const result = new Promise<T>((resolve, reject) => {
-      this.pending.set(id, { resolve: resolve as (value: unknown) => void, reject });
+      this.pending.set(id, { resolve: resolve as (value: unknown) => void, reject, onProgress });
     });
     this.worker?.postMessage({ ...request, id } as WorkerRequest);
     this.update();
@@ -87,9 +144,13 @@ export class PythonClient {
     }
     const pending = this.pending.get(message.id);
     if (!pending) return; // already rejected, when Python became unavailable
+    if (message.type === "progress") {
+      pending.onProgress?.(message.progress);
+      return;
+    }
     this.pending.delete(message.id);
     if (message.type === "result") pending.resolve(message.value);
-    else pending.reject(new Error(message.message));
+    else pending.reject(new WorkerFailure(message.message, message.retry ?? false));
     this.update();
   }
 
@@ -104,7 +165,7 @@ export class PythonClient {
   }
 
   private unavailable(): Error {
-    return new Error(`Python is unavailable: ${this.detail}`);
+    return new PythonUnavailable(this.detail);
   }
 
   private update(): void {

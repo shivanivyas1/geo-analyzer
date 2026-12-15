@@ -6,7 +6,7 @@ function fakeClient(failFirst = false) {
   const calls: string[] = [];
   const client: PythonLike = {
     loadBundle: async () => undefined,
-    call: async <T>(name: string, kwargs: Record<string, unknown> = {}) => {
+    call: async <T>(_accession: string, name: string, kwargs: Record<string, unknown> = {}) => {
       calls.push(name);
       if (failFirst && calls.length === 1) throw new Error("Python couldn't load");
       return { name, kwargs } as T;

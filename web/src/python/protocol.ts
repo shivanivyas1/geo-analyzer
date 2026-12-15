@@ -1,4 +1,5 @@
 /** The messages between the page and the Python worker. */
+import type { Manifest } from "../data/bundle";
 
 /** Written once, here. A unit test keeps it equal to the pyodide npm package (types only). */
 export const PYODIDE_VERSION = "314.0.8";
@@ -12,14 +13,38 @@ export interface BundleInfo {
   n_samples: number;
 }
 
+/** One file's download: bytes so far, and the size when the server says it. */
+export interface Transfer {
+  received: number;
+  total: number | null;
+  done: boolean;
+}
+
+/** How far opening a GEO series has got. */
+export interface OpeningProgress {
+  python: boolean;
+  series: Transfer | null;
+  annotation: (Transfer & { platform: string }) | null;
+  stage: "downloading" | "reading" | "results";
+}
+
+/** A GEO series prepared in the worker: its manifest and the JSON files the page reads. */
+export interface OpenedSeries {
+  manifest: Manifest;
+  files: Record<string, unknown>;
+}
+
 export type WorkerRequest =
   | { type: "load-bundle"; id: number; accession: string }
-  | { type: "call"; id: number; name: string; kwargs: Record<string, unknown> };
+  | { type: "open-geo"; id: number; accession: string }
+  | { type: "forget"; id: number; accession: string }
+  | { type: "call"; id: number; accession: string; name: string; kwargs: Record<string, unknown> };
 
 export type WorkerMessage =
   | { type: "status"; state: "loading" | "ready" | "error"; detail: string }
   | { type: "result"; id: number; value: unknown }
-  | { type: "failure"; id: number; message: string };
+  | { type: "progress"; id: number; progress: OpeningProgress }
+  | { type: "failure"; id: number; message: string; retry?: boolean };
 
 /** The part of a Worker the client uses, so tests can stand in a fake one. */
 export interface WorkerLike {
