@@ -45,15 +45,26 @@ class SeriesMatrix:
         series: study-level fields without the ``!Series_`` prefix, e.g.
             ``series["title"] == ["Gene expression signature of ..."]``. Values are lists
             because GEO repeats some fields (e.g. two ``summary`` lines).
-        samples: one row per sample (index = GSM accession) with the raw GEO fields
-            (``title``, ``source_name_ch1``, ...) and one column per sample characteristic
-            (e.g. ``"Cigarette Smoking Status"``).
+        fields: one row per sample (index = GSM accession) with GEO's own fields
+            (``title``, ``source_name_ch1``, ...).
+        characteristics: one column per sample characteristic (e.g.
+            ``"Cigarette Smoking Status"``), same index. Kept apart from ``fields`` because
+            a characteristic may share a name with a GEO field (GSE32863 has ``type``).
         expression: probes x samples, values exactly as published.
     """
 
     series: dict[str, list[str]]
-    samples: pd.DataFrame
+    fields: pd.DataFrame
+    characteristics: pd.DataFrame
     expression: pd.DataFrame
+
+    @property
+    def samples(self) -> pd.DataFrame:
+        """GEO's fields and the characteristics in one table; refuses clashing names."""
+        clashes = sorted(set(self.characteristics.columns) & set(self.fields.columns))
+        if clashes:
+            raise ValueError(f"Characteristic name(s) clash with GEO field names: {clashes}")
+        return pd.concat([self.fields, self.characteristics], axis=1)
 
     @property
     def accession(self) -> str:
@@ -113,9 +124,11 @@ def parse_series_matrix(data: str | bytes) -> SeriesMatrix:
         elif key.startswith("Sample_"):
             sample_rows.append((key.removeprefix("Sample_"), values))
 
+    fields, characteristics = _build_sample_tables(sample_rows)
     return SeriesMatrix(
         series=series,
-        samples=_build_sample_table(sample_rows),
+        fields=fields,
+        characteristics=characteristics,
         expression=_read_expression_table(lines[begin + 1 : end]),
     )
 
@@ -181,8 +194,10 @@ def _unquote(value: str) -> str:
     return value
 
 
-def _build_sample_table(sample_rows: list[tuple[str, list[str]]]) -> pd.DataFrame:
-    """Turn the ``!Sample_*`` rows into one row per sample."""
+def _build_sample_tables(
+    sample_rows: list[tuple[str, list[str]]],
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Turn the ``!Sample_*`` rows into GEO's fields and the characteristics, per sample."""
     accessions = next((values for key, values in sample_rows if key == "geo_accession"), None)
     if accessions is None:
         raise ValueError("Series matrix has no !Sample_geo_accession row.")
@@ -204,11 +219,7 @@ def _build_sample_table(sample_rows: list[tuple[str, list[str]]]) -> pd.DataFram
             fields[key] = values
 
     samples = pd.DataFrame(fields, index=pd.Index(accessions, name="sample_id"))
-    chars = pd.DataFrame(characteristics, index=samples.index)
-    clashes = sorted(set(chars.columns) & set(samples.columns))
-    if clashes:
-        raise ValueError(f"Characteristic name(s) clash with GEO field names: {clashes}")
-    return pd.concat([samples, chars], axis=1)
+    return samples, pd.DataFrame(characteristics, index=samples.index)
 
 
 def _add_characteristic(sample_chars: dict[str, str], cell: str, fallback: str) -> None:

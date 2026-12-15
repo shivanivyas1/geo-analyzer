@@ -83,6 +83,28 @@ def test_characteristic_without_colon_is_kept_under_a_fallback_name():
     assert samples.loc["GSM1", "characteristics_ch1_1"] == "lung tumor"
 
 
+def test_characteristic_named_like_a_geo_field_is_kept_apart():
+    text = "\n".join(
+        [
+            '!Series_geo_accession\t"GSE1"',
+            '!Sample_type\t"RNA"',
+            '!Sample_geo_accession\t"GSM1"',
+            '!Sample_characteristics_ch1\t"type: tumor"',
+            "!series_matrix_table_begin",
+            '"ID_REF"\t"GSM1"',
+            '"p1"\t1.0',
+            "!series_matrix_table_end",
+        ]
+    )
+
+    matrix = parse_series_matrix(text)
+
+    assert matrix.fields.loc["GSM1", "type"] == "RNA"
+    assert matrix.characteristics.loc["GSM1", "type"] == "tumor"
+    with pytest.raises(ValueError, match="clash"):
+        matrix.samples
+
+
 def test_text_without_expression_table_is_rejected():
     with pytest.raises(ValueError, match="table"):
         parse_series_matrix('!Series_geo_accession\t"GSE1"\n')
