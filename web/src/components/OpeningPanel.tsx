@@ -28,21 +28,28 @@ export function OpeningPanel({
   progress: OpeningProgress;
 }) {
   const { python, series, annotation, stage } = progress;
-  const rows: { label: string; state: RowState }[] = [
-    { label: python ? "Python ready" : "Loading Python", state: python ? "done" : "active" },
+  const rows: { id: string; label: string; state: RowState }[] = [
     {
+      id: "python",
+      label: python ? "Python ready" : "Loading Python",
+      state: python ? "done" : "active",
+    },
+    {
+      id: "series",
       label: `Downloading the series matrix${amount(series)}`,
       state: transferState(series),
     },
     {
+      id: "annotation",
       label: `Downloading the platform annotation${annotation ? ` (${annotation.platform})` : ""}${amount(annotation)}`,
       state: transferState(annotation),
     },
     {
+      id: "reading",
       label: "Reading samples and values, matching probes to genes",
       state: stage === "reading" ? "active" : stage === "results" ? "done" : "waiting",
     },
-    { label: "First results", state: stage === "results" ? "active" : "waiting" },
+    { id: "results", label: "First results", state: stage === "results" ? "active" : "waiting" },
   ];
   return (
     <section data-testid="opening" aria-live="polite" className="max-w-2xl">
@@ -54,9 +61,9 @@ export function OpeningPanel({
         demo.
       </p>
       <ol className="grid gap-2.5">
-        {rows.map(({ label, state }) => (
+        {rows.map(({ id, label, state }) => (
           <li
-            key={label.split(" ")[0] + label.split(" ")[2]}
+            key={id}
             className={`flex gap-3 text-[15px] ${state === "waiting" ? "text-ink-2" : "text-ink"}`}
           >
             <span aria-hidden="true" className="w-4 text-center tabular-nums">

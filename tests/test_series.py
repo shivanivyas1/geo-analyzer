@@ -43,6 +43,8 @@ def test_fields_keep_file_order_values_as_written_and_numbers():
     assert table["source name"].iloc[0] == "Lung tumor"
     assert table["stage"].tolist()[:2] == ["IA", "n/a"] and pd.isna(table["stage"].iloc[2])
     assert table["age"].iloc[0] == 61 and pd.isna(table["age"].iloc[1])
+    # "inf" is not a number a sample field can hold (JSON has no infinity)
+    assert sample_fields(fields, frame(dose=["1", "inf", "2"]))["dose"].tolist()[1] == "inf"
 
 
 def test_patient_field_is_the_one_whose_values_name_two_samples():

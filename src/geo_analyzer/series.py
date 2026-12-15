@@ -20,6 +20,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+import numpy as np
 import pandas as pd
 
 from geo_analyzer.annotation import classify_probes, collapse_to_genes, summarize_annotation
@@ -77,7 +78,8 @@ def _clean(values: pd.Series) -> pd.Series:
     text = [None if pd.isna(value) else str(value).strip() or None for value in values]
     present = [value for value in text if value is not None]
     numbers = pd.to_numeric(pd.Series(present, dtype=object), errors="coerce")
-    if present and not numbers.isna().any():
+    # Only finite numbers: "inf" stays text, since JSON has no infinity.
+    if present and not numbers.isna().any() and np.isfinite(numbers.astype(float)).all():
         return pd.to_numeric(pd.Series(text, index=values.index, dtype=object))
     return pd.Series(text, index=values.index, dtype=object)
 
