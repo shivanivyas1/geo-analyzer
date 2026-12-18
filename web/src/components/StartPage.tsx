@@ -20,7 +20,7 @@ export function StartPage() {
           Python, right in your browser.
         </p>
 
-        <ul className="mt-10 grid gap-4 md:grid-cols-3">
+        <ul className="mt-10 grid gap-4 md:grid-cols-2">
           <li>
             <a
               href={DEMO_HREF}
@@ -155,35 +155,33 @@ function OpenFiles() {
     </label>
   );
   return (
-    <li className="flex h-full flex-col rounded-ctl border-[1.5px] border-ink bg-white p-5">
+    <li className="rounded-ctl border-[1.5px] border-ink bg-white p-5 md:col-span-2">
       <form
         onSubmit={submit}
         noValidate
         aria-labelledby={`${id}-title`}
-        className="flex h-full flex-col"
+        className="grid gap-x-10 gap-y-5 md:grid-cols-2"
       >
-        <h2 id={`${id}-title`} className="text-lg font-semibold text-ink">
-          Use your own files
-        </h2>
-        <span className="mt-1.5 text-ink-2">
-          An expression table and a sample sheet, as CSV or TSV. They stay on this computer.
-        </span>
-        <details className="mt-2 text-sm text-ink-2">
-          <summary className="cursor-pointer rounded-sm text-ink underline decoration-ink-3 underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-ink">
-            What the files look like
-          </summary>
-          <p className="mt-1.5">
-            <b className="font-semibold text-ink">Expression table:</b> one row per gene, one column
-            per sample; the first column names the gene, the header names the samples. Normalized
-            values, log2 or not.
+        <div>
+          <h2 id={`${id}-title`} className="text-lg font-semibold text-ink">
+            Use your own files
+          </h2>
+          <p className="mt-1.5 text-ink-2">
+            An expression table and a sample sheet, as CSV or TSV, gzipped or not. Your browser
+            reads them; they stay on this computer.
           </p>
-          <p className="mt-1.5">
-            <b className="font-semibold text-ink">Sample sheet:</b> one row per sample; the first
-            column holds the sample names from the table's header, the others describe the samples,
+          <p className="mt-3 text-sm text-ink-2">
+            <b className="font-semibold text-ink">Expression table:</b> one row per gene and one
+            column per sample. The first column names the gene, the header names the samples.
+            Normalized values, log2 or not; not read counts.
+          </p>
+          <p className="mt-2 text-sm text-ink-2">
+            <b className="font-semibold text-ink">Sample sheet:</b> one row per sample. The first
+            column holds the sample names from the table's header; the others describe the samples,
             such as tissue or patient.
           </p>
-        </details>
-        <div className="mt-4 grid gap-3">
+        </div>
+        <div className="grid content-start gap-3">
           {fileInput("Expression table", "table", setTable)}
           {fileInput("Sample sheet", "sheet", setSheet)}
           <label className="grid gap-1 text-sm font-semibold text-ink">
@@ -219,20 +217,20 @@ function OpenFiles() {
               />
             </label>
           )}
-        </div>
-        <span className="mt-auto flex justify-end pt-5">
-          <button
-            type="submit"
-            className="rounded-ctl bg-ink px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-ink/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-          >
-            Open files
-          </button>
-        </span>
-        {problem && (
-          <span role="alert" className="mt-2 text-sm text-ink">
-            {problem}
+          <span className="flex items-center justify-end gap-3 pt-2">
+            {problem && (
+              <span role="alert" className="text-sm text-ink">
+                {problem}
+              </span>
+            )}
+            <button
+              type="submit"
+              className="shrink-0 rounded-ctl bg-ink px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-ink/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            >
+              Open files
+            </button>
           </span>
-        )}
+        </div>
       </form>
     </li>
   );
