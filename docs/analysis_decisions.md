@@ -210,3 +210,18 @@ You should be able to explain each entry in an interview without notes.
   - GSE19804 (Affymetrix GPL570): 120 samples, 54,675 probes → 20,848 genes; no patient field; default frozen tissue of adjacent normal (60) vs frozen tissue of primary tumor (60).
   - GSE10072 opened this way gives the demo's expression matrix exactly, and its default comparison (Normal Lung Tissue vs Adenocarcinoma of the Lung) matches the demo's tumor vs normal result.
   - Memory: 136 MB with pandas loaded, 643 MB after preparing GSE32863 (29.8 MB compressed). From real NCBI, the Data step appears about 50 s after Open, Python's loading included.
+
+## D22. Match the rows of the user's own table to genes
+
+- **Date:** 2026-12-18 (Milestone 8)
+- **Decision:**
+  - The user's expression table and sample sheet are read by the page and prepared in the browser's Python, like a GEO series (D21). They are never sent anywhere; a browser test checks that no request carries a body and every request goes to the site, the Python CDN or NCBI's gene list.
+  - The rows are gene symbols, Entrez Gene IDs or a GEO platform's probe IDs; the user says which. Symbols and IDs are matched with NCBI's Homo_sapiens.gene_info, downloaded when the files open (5.2 MB, updated daily; its date is recorded). Entries of type biological-region are left out. Probe IDs use the platform's annotation, as in D21.
+  - Symbols match NCBI's official symbol, ignoring case. Synonyms aren't used: one synonym can name several genes. A symbol naming several genes is set aside, like a probe matching several genes. Several rows for one gene: the one with the highest mean is kept (D5).
+  - If fewer than half the matched symbols are written as NCBI writes them (Actb for ACTB), the table is refused as mouse or rat data, which case-insensitive matching would otherwise map to human genes.
+  - Refused with a message: read counts (all whole numbers ≥ 0, largest at least 1,000), a table and sheet whose samples don't match, fewer than half the rows matching a gene, and files over 100 MB.
+  - The files are kept only in the page's memory, never in browser storage, so a reload or shared link says to open them again.
+- **Alternatives:** shipping a symbol-to-gene map with the site (about 0.5 MB gzipped, near the data budget, and it goes stale); matching synonyms too (ambiguous); uploading to a server (ruled out by the privacy promise and the static site).
+- **Why:** NCBI's own list is current and citable, and the methods text records which version was used.
+- **Effect:** with the real gene_info, a table of 20 common symbols matched 19 (the made-up one didn't), in 0.2 s in CPython; in the browser the Data step appeared 22 s after Open, Python's loading included.
+

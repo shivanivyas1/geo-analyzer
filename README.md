@@ -6,7 +6,7 @@ GEO Analyzer is a tested, reproducible Python pipeline for finding and validatin
 
 **Case study:** lung adenocarcinoma vs non-tumor lung tissue, and the effect of smoking ([GSE10072](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE10072)).
 
-> **Status: Milestone 7 (open any GEO series by accession) done. Next: Milestone 8, using your own file.**
+> **Status: all eight milestones done. The last, Milestone 8, opens your own expression table and sample sheet, which never leave your computer.**
 > - The plan is in [PRD.md](PRD.md).
 > - Every analysis choice is explained in [docs/analysis_decisions.md](docs/analysis_decisions.md).
 
