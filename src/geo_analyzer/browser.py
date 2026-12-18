@@ -104,6 +104,71 @@ def open_geo(
         prepared, dict(zip(sets["name"], sets["gene_ids"], strict=True)), sources
     )
     _bundles[accession] = read_bundle(files)
+    return _page_files(manifest, files)
+
+
+def open_files(
+    table: object,
+    sheet: object,
+    reference: object,
+    gene_sets: object,
+    options_json: str,
+    on_stage: Callable[[str], object] | None = None,
+) -> str:
+    """Prepare the user's own files, keep their bundle under "file", and return the page's
+    files, like ``open_geo``.
+
+    ``options_json``: ``{"table": name, "sheet": name, "rows": "symbol" | "entrez" |
+    "probe", "platform": "GPL570" or null, "reference": {"url", "file", "date"}}``, where
+    the reference is NCBI's gene_info or the platform's annotation.
+    """
+    from geo_analyzer.files import FILE_DATASET, files_bundle, prepare_files
+    from geo_analyzer.series import source_record
+
+    table_bytes, sheet_bytes, reference_bytes = _bytes(table), _bytes(sheet), _bytes(reference)
+    options = json.loads(options_json)
+    if on_stage:
+        on_stage("reading")
+    prepared = prepare_files(
+        table_bytes,
+        options["table"],
+        sheet_bytes,
+        options["sheet"],
+        options["rows"],
+        reference_bytes,
+        options["platform"],
+        reference_date=options["reference"].get("date") or "",
+    )
+    if on_stage:
+        on_stage("results")
+    local = {
+        "table": _local_record(options["table"], table_bytes),
+        "sample_sheet": _local_record(options["sheet"], sheet_bytes),
+    }
+    record = source_record(
+        options["reference"]["url"], options["reference"]["file"], reference_bytes
+    )
+    sources = (
+        {**local, "annotation": {options["platform"]: record}}
+        if options["rows"] == "probe"
+        else {**local, "gene_info": record}
+    )
+    sets = json.loads(_bytes(gene_sets))
+    manifest, files = files_bundle(
+        prepared, dict(zip(sets["name"], sets["gene_ids"], strict=True)), sources
+    )
+    _bundles[FILE_DATASET] = read_bundle(files)
+    return _page_files(manifest, files)
+
+
+def _local_record(name: str, data: bytes) -> dict:
+    """A file from the user's computer, for the manifest: its name, size and checksum."""
+    from geo_analyzer.bundle import sha256_hex
+
+    return {"file": name, "bytes": len(data), "sha256": sha256_hex(data)}
+
+
+def _page_files(manifest: dict, files: dict[str, bytes]) -> str:
     skipped = {MANIFEST_FILE, MATRIX_FILE, GENE_SETS_FILE}
     return json.dumps(
         {

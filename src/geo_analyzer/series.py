@@ -157,6 +157,23 @@ def comparison_id(kwargs: Mapping) -> str:
     return re.sub(r"[^a-z0-9]+", "-", "-".join(str(p) for p in parts).lower()).strip("-")
 
 
+def sample_metadata(
+    table: pd.DataFrame, titles: pd.Series | None
+) -> tuple[pd.DataFrame, str | None, list[str], dict | None]:
+    """The bundle's sample table from the sample fields: titles (when there are any), the
+    patient ID, then every field. Also returns the patient field, traits and default
+    comparison."""
+    patient = find_patient_field(table)
+    traits = trait_fields(table, patient)
+    default = default_comparison(table, traits)
+    metadata = pd.DataFrame(index=table.index)
+    if titles is not None:
+        metadata["title"] = titles
+    if patient is not None:
+        metadata["patient_id"] = table[patient].map(lambda v: None if pd.isna(v) else str(v))
+    return pd.concat([metadata, table], axis=1), patient, traits, default
+
+
 # --------------------------------------------------------------- series header
 
 
@@ -252,15 +269,9 @@ def prepare_series(
     annot = parse_platform_annotation(annotation)
 
     table = sample_fields(matrix.fields, matrix.characteristics)
-    patient = find_patient_field(table)
-    traits = trait_fields(table, patient)
-    default = default_comparison(table, traits)
-    metadata = pd.DataFrame(
-        {"title": matrix.fields.get("title", pd.Series(dtype=object))}, index=table.index
+    metadata, patient, traits, default = sample_metadata(
+        table, matrix.fields.get("title", pd.Series(dtype=object))
     )
-    if patient is not None:
-        metadata["patient_id"] = table[patient].map(lambda v: None if pd.isna(v) else str(v))
-    metadata = pd.concat([metadata, table], axis=1)
 
     expression = matrix.expression
     report = validate_expression(expression).merge(validate_sample_matching(expression, metadata))

@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from geo_analyzer import browser
+from geo_analyzer.bundle import sha256_hex
 
 FIXTURES = Path(__file__).parent / "fixtures"
 SERIES = (FIXTURES / "gse900001_series_matrix.txt").read_bytes()
@@ -111,3 +112,40 @@ def test_open_geo_reports_every_validation_error_on_one_line():
     with pytest.raises(ValueError) as error:
         open_fixture(series=broken)
     assert "\n" not in str(error.value)
+
+
+def test_open_files_keeps_the_dataset_as_file_with_both_files_recorded():
+    options = {
+        "table": "own.csv",
+        "sheet": "samples.csv",
+        "rows": "symbol",
+        "platform": None,
+        "reference": {
+            "url": "https://x/Homo_sapiens.gene_info.gz",
+            "file": "Homo_sapiens.gene_info.gz",
+            "date": "Thu, 17 Dec 2026 10:00:00 GMT",
+        },
+    }
+    table = (FIXTURES / "own_table.csv").read_bytes()
+    stages = []
+    opened = json.loads(
+        browser.open_files(
+            table,
+            (FIXTURES / "own_samples.csv").read_bytes(),
+            (FIXTURES / "gene_info_mini.tsv").read_bytes(),
+            GENE_SETS,
+            json.dumps(options),
+            stages.append,
+        )
+    )
+    manifest = opened["manifest"]
+    assert (manifest["accession"], manifest["origin"], manifest["rows"]) == (
+        "file",
+        "file",
+        "symbol",
+    )
+    assert manifest["source"]["table"]["sha256"] == sha256_hex(table)
+    assert set(manifest["source"]) == {"table", "sample_sheet", "gene_info"}
+    assert manifest["preparation"]["annotation_file"]["date"].startswith("Thu, 17 Dec 2026")
+    assert stages == ["reading", "results"]
+    assert json.loads(browser.call("file", "qc"))  # kept under "file"

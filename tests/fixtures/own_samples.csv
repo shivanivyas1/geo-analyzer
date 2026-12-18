@@ -1,0 +1,9 @@
+sample,type,subject,smoking
+T1,tumor,S1,never
+N1,normal,S1,never
+T2,tumor,S2,never
+N2,normal,S2,never
+T3,tumor,S3,current
+N3,normal,S3,current
+T4,tumor,S4,current
+N4,normal,S4,current
