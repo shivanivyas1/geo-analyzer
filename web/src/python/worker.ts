@@ -5,6 +5,8 @@ import { assetUrl } from "../assetUrl";
 import { summarizePythonError } from "./errors";
 import {
   annotationUrl,
+  GENE_INFO_FILE,
+  GENE_INFO_URL,
   MAX_SERIES_BYTES,
   matrixFiles,
   messages,
@@ -12,6 +14,7 @@ import {
   seriesFolderUrl,
 } from "./geoFiles";
 import {
+  type FileInput,
   type OpeningProgress,
   PYODIDE_VERSION,
   type Transfer,
@@ -41,6 +44,14 @@ interface BrowserModule {
     annotation: Uint8Array,
     geneSets: Uint8Array,
     sourcesJson: string,
+    onStage: (stage: string) => void,
+  ): string;
+  open_files(
+    table: Uint8Array,
+    sheet: Uint8Array,
+    reference: Uint8Array,
+    geneSets: Uint8Array,
+    optionsJson: string,
     onStage: (stage: string) => void,
   ): string;
 }
@@ -212,17 +223,22 @@ async function readBody(
   return bytes;
 }
 
-async function openGeo(id: number, accession: string): Promise<unknown> {
+/** Posts each change to how far opening has got. */
+function reporter(id: number): (change: Partial<OpeningProgress>) => void {
   const progress: OpeningProgress = {
     python: false,
     series: null,
     annotation: null,
     stage: "downloading",
   };
-  const report = (change: Partial<OpeningProgress>) => {
+  return (change) => {
     Object.assign(progress, change);
     post({ type: "progress", id, progress: { ...progress } });
   };
+}
+
+/** Python with pandas, started now and awaited later. */
+function pythonWithPandas(report: (change: Partial<OpeningProgress>) => void): Promise<Python> {
   const ready = (async () => {
     const loaded = await python;
     await loadPandas(loaded);
@@ -230,6 +246,23 @@ async function openGeo(id: number, accession: string): Promise<unknown> {
     return loaded;
   })();
   ready.catch(() => {});
+  return ready;
+}
+
+async function downloadGeneSets(): Promise<Uint8Array> {
+  let response: Response;
+  try {
+    response = await fetch(assetUrl("data/gene_sets.json"));
+  } catch {
+    throw new OpenFailure(messages.geneSetsFailed("network error"), true);
+  }
+  if (!response.ok) throw new OpenFailure(messages.geneSetsFailed(`HTTP ${response.status}`), true);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+async function openGeo(id: number, accession: string): Promise<unknown> {
+  const report = reporter(id);
+  const ready = pythonWithPandas(report);
 
   const folder = seriesFolderUrl(accession);
   const listing = await fetchNcbi(
@@ -262,16 +295,7 @@ async function openGeo(id: number, accession: string): Promise<unknown> {
           report({ annotation: { ...transfer, platform } }),
         ),
     ),
-    fetch(assetUrl("data/gene_sets.json"))
-      .catch(() => {
-        throw new OpenFailure(messages.geneSetsFailed("network error"), true);
-      })
-      .then(async (response) => {
-        if (!response.ok) {
-          throw new OpenFailure(messages.geneSetsFailed(`HTTP ${response.status}`), true);
-        }
-        return new Uint8Array(await response.arrayBuffer());
-      }),
+    downloadGeneSets(),
   ]);
 
   const sources = {
@@ -289,11 +313,73 @@ async function openGeo(id: number, accession: string): Promise<unknown> {
   return JSON.parse(opened);
 }
 
+/** Counts openFiles calls, so files opened earlier never replace ones opened later. */
+let filesOpened = 0;
+
+/** Reads the user's files, downloads the gene_info or platform annotation that matches their
+ *  rows to genes, and prepares them in Python. The files themselves go nowhere. */
+async function openFiles(id: number, input: FileInput): Promise<unknown> {
+  const opening = ++filesOpened;
+  const report = reporter(id);
+  const ready = pythonWithPandas(report);
+  for (const file of [input.table, input.sheet]) {
+    if (file.size > MAX_SERIES_BYTES) {
+      throw new OpenFailure(messages.fileTooLarge(file.name, file.size), false);
+    }
+  }
+  const size = input.table.size + input.sheet.size;
+  report({ series: { received: 0, total: size, done: false } });
+  const [table, sheet] = await Promise.all(
+    [input.table, input.sheet].map(async (file) => new Uint8Array(await file.arrayBuffer())),
+  );
+  report({ series: { received: size, total: size, done: true } });
+
+  const platform = input.rows === "probe" ? (input.platform ?? "") : "";
+  const url = platform ? annotationUrl(platform) : GENE_INFO_URL;
+  const file = platform ? `${platform}.annot.gz` : GENE_INFO_FILE;
+  report({ annotation: { platform, received: 0, total: null, done: false } });
+  let date = "";
+  const [reference, geneSets] = await Promise.all([
+    fetchNcbi(
+      url,
+      file,
+      platform ? messages.noAnnotation(platform) : messages.downloadFailed(file, "HTTP 404"),
+    ).then((response) => {
+      date = response.headers.get("Last-Modified") ?? "";
+      return readBody(response, file, (transfer) =>
+        report({ annotation: { ...transfer, platform } }),
+      );
+    }),
+    downloadGeneSets(),
+  ]);
+
+  const { browser } = await ready;
+  if (opening !== filesOpened) throw new OpenFailure("Other files were opened since.", false);
+  const options = {
+    table: input.table.name,
+    sheet: input.sheet.name,
+    rows: input.rows,
+    platform: platform || null,
+    reference: { url, file, date },
+  };
+  const opened = browser.open_files(
+    table,
+    sheet,
+    reference,
+    geneSets,
+    JSON.stringify(options),
+    (stage) => report({ stage: stage as OpeningProgress["stage"] }),
+  );
+  return JSON.parse(opened);
+}
+
 async function handle(request: WorkerRequest): Promise<void> {
   try {
     let value: unknown = null;
     if (request.type === "open-geo") {
       value = await openGeo(request.id, request.accession);
+    } else if (request.type === "open-files") {
+      value = await openFiles(request.id, request.input);
     } else {
       const loaded = await python; // every request waits for loading to finish
       if (request.type === "load-bundle") value = await loadBundle(loaded, request.accession);

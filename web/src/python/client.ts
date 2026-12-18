@@ -1,11 +1,13 @@
-import type {
-  BundleInfo,
-  OpenedSeries,
-  OpeningProgress,
-  PythonState,
-  WorkerLike,
-  WorkerMessage,
-  WorkerRequest,
+import {
+  type BundleInfo,
+  FILE_DATASET,
+  type FileInput,
+  type OpenedSeries,
+  type OpeningProgress,
+  type PythonState,
+  type WorkerLike,
+  type WorkerMessage,
+  type WorkerRequest,
 } from "./protocol";
 
 type Snapshot = { state: PythonState; detail: string };
@@ -17,6 +19,7 @@ type Pending = {
 type NewRequest =
   | { type: "load-bundle"; accession: string }
   | { type: "open-geo"; accession: string }
+  | { type: "open-files"; input: FileInput }
   | { type: "forget"; accession: string }
   | { type: "call"; accession: string; name: string; kwargs: Record<string, unknown> };
 
@@ -100,6 +103,28 @@ export class PythonClient {
         this.bundles.set(
           accession,
           Promise.resolve({ accession, n_genes: manifest.n_genes, n_samples: manifest.n_samples }),
+        ),
+      () => {},
+    );
+    return sent;
+  }
+
+  /** Prepares the user's own files in Python, under the dataset id "file". */
+  openFiles(
+    input: FileInput,
+    onProgress: (progress: OpeningProgress) => void,
+  ): Promise<OpenedSeries> {
+    const sent = this.send<OpenedSeries>({ type: "open-files", input }, onProgress);
+    this.bundles.delete(FILE_DATASET);
+    sent.then(
+      ({ manifest }) =>
+        this.bundles.set(
+          FILE_DATASET,
+          Promise.resolve({
+            accession: FILE_DATASET,
+            n_genes: manifest.n_genes,
+            n_samples: manifest.n_samples,
+          }),
         ),
       () => {},
     );

@@ -38,6 +38,7 @@ describe("parseHash", () => {
   });
   test("any GEO series accession is a dataset; a lower-case or other name isn't", () => {
     expect(parseHash("#/GSE32863/data")).toMatchObject({ kind: "step", accession: "GSE32863" });
+    expect(parseHash("#/file/compare")).toMatchObject({ kind: "step", accession: "file" });
     expect(normalizeAccession(" gse32863 ")).toBe("GSE32863");
     expect(normalizeAccession("GDS123")).toBeNull();
   });

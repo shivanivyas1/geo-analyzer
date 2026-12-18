@@ -5,6 +5,10 @@ export const GEO_BASE = "https://ftp.ncbi.nlm.nih.gov/geo";
  *  the memory GSE32863 uses in Pyodide (npm run check:geo). */
 export const MAX_SERIES_BYTES = 100_000_000;
 export const SERIES_ACCESSION = /^GSE\d+$/;
+/** NCBI's list of human genes, used to match the rows of the user's own table to genes. */
+export const GENE_INFO_URL =
+  "https://ftp.ncbi.nlm.nih.gov/gene/DATA/GENE_INFO/Mammalia/Homo_sapiens.gene_info.gz";
+export const GENE_INFO_FILE = "Homo_sapiens.gene_info.gz";
 
 /** NCBI's folder for an accession: GSE32863 → GSE32nnn, GSE123 → GSEnnn, GPL570 → GPLnnn. */
 export function geoFolder(accession: string): string {
@@ -45,6 +49,8 @@ export const messages = {
     `${acc} has a separate file for each platform (${platforms.join(", ")}). Series with several platforms aren't supported yet.`,
   tooLarge: (acc: string, bytes: number) =>
     `${acc}'s series matrix is ${megabytes(bytes, 0)} MB. The browser can open series up to ${megabytes(MAX_SERIES_BYTES, 0)} MB.`,
+  fileTooLarge: (name: string, bytes: number) =>
+    `${name} is ${megabytes(bytes, 0)} MB. The browser can open files up to ${megabytes(MAX_SERIES_BYTES, 0)} MB.`,
   noAnnotation: (platform: string) =>
     `Platform ${platform} has no NCBI annotation file, so its probes can't be matched to genes. It isn't supported yet.`,
   downloadFailed: (file: string, reason: string) =>

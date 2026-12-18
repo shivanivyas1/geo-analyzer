@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { PythonUnavailable, WorkerFailure } from "../python/client";
-import type { OpenedSeries, OpeningProgress } from "../python/protocol";
-import { createSeriesStore } from "./series";
+import type { FileInput, OpenedSeries, OpeningProgress } from "../python/protocol";
+import { createSeriesStore, FILES_GONE } from "./series";
 
 function fakeClient() {
   const calls: { accession: string; onProgress: (p: OpeningProgress) => void }[] = [];
@@ -14,6 +14,12 @@ function fakeClient() {
       calls.push({ accession, onProgress });
       return new Promise<OpenedSeries>((resolve, reject) =>
         answers.set(accession, { resolve, reject }),
+      );
+    },
+    openFiles: (input: FileInput, onProgress: (p: OpeningProgress) => void) => {
+      calls.push({ accession: `file:${input.table.name}`, onProgress });
+      return new Promise<OpenedSeries>((resolve, reject) =>
+        answers.set(`file:${input.table.name}`, { resolve, reject }),
       );
     },
     forget: vi.fn(),
@@ -71,4 +77,36 @@ test("a fourth series forgets the first everywhere", async () => {
   expect(client.forget).toHaveBeenCalledWith("GSE1");
   expect(forgotten).toEqual(["GSE1"]);
   expect(store.opening("GSE1")).toBeUndefined();
+});
+
+const input = (name: string): FileInput => ({
+  table: new File(["gene,S1"], name),
+  sheet: new File(["sample"], "samples.csv"),
+  rows: "symbol",
+  platform: null,
+});
+
+test("without files, the file dataset says they aren't kept", async () => {
+  const { client, calls } = fakeClient();
+  const store = createSeriesStore(client);
+  expect(store.opening("file")).toEqual({ state: "failed", message: FILES_GONE, retry: false });
+  await expect(store.open("file")).rejects.toThrow(FILES_GONE);
+  expect(calls).toHaveLength(0);
+});
+
+test("opening other files forgets the first ones everywhere; Try again reopens the same", async () => {
+  const { client, calls, answers, opened } = fakeClient();
+  const store = createSeriesStore(client);
+  const forgotten: string[] = [];
+  store.onForget((accession) => forgotten.push(accession));
+  store.openFiles(input("a.csv"));
+  answers.get("file:a.csv")?.resolve(opened);
+  await expect(store.open("file")).resolves.toBe(opened);
+  const second = store.openFiles(input("b.csv"));
+  expect(forgotten).toEqual(["file"]);
+  expect(store.open("file")).toBe(second);
+  answers.get("file:b.csv")?.reject(new WorkerFailure("offline", true));
+  await second.catch(() => {});
+  store.retry("file");
+  expect(calls.map((call) => call.accession)).toEqual(["file:a.csv", "file:b.csv", "file:b.csv"]);
 });

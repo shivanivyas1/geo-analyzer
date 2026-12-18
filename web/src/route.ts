@@ -1,7 +1,10 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { SERIES_ACCESSION } from "./python/geoFiles";
+import { FILE_DATASET } from "./python/protocol";
 import { DEFAULT_SETTINGS, formatSettings, parseSettings, type Settings } from "./settings";
 import { STEPS, type StepId } from "./steps/steps";
+
+export { FILE_DATASET };
 
 /** The demo dataset, shipped with the site. Any other GEO series is downloaded from NCBI. */
 export const DEMO_ACCESSION = "GSE10072";
@@ -36,7 +39,8 @@ export function parseHash(hash: string): Route {
   if (parts.length === 0) return { kind: "start" };
 
   const [accession, step = "data", ...extra] = parts;
-  if (!SERIES_ACCESSION.test(accession) || extra.length > 0 || !isStepId(step)) {
+  const dataset = SERIES_ACCESSION.test(accession) || accession === FILE_DATASET;
+  if (!dataset || extra.length > 0 || !isStepId(step)) {
     return { kind: "not-found" };
   }
   return { kind: "step", accession, step, settings: parseSettings(query) };

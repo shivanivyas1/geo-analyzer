@@ -20,12 +20,29 @@ export interface Transfer {
   done: boolean;
 }
 
-/** How far opening a GEO series has got. */
+/** How far opening a GEO series has got. For the user's own files, `series` is reading
+ *  them and `annotation` is the gene_info or platform annotation download (platform "" for
+ *  gene_info). */
 export interface OpeningProgress {
   python: boolean;
   series: Transfer | null;
   annotation: (Transfer & { platform: string }) | null;
   stage: "downloading" | "reading" | "results";
+}
+
+/** The dataset id of the user's own files, in links like #/file/compare. */
+export const FILE_DATASET = "file";
+
+/** What the rows of an expression table are. */
+export type RowsKind = "symbol" | "entrez" | "probe";
+
+/** The user's own files, as picked on the start page. They go to the worker and no further. */
+export interface FileInput {
+  table: File;
+  sheet: File;
+  rows: RowsKind;
+  /** The GEO platform, when the rows are its probe IDs. */
+  platform: string | null;
 }
 
 /** A GEO series prepared in the worker: its manifest and the JSON files the page reads. */
@@ -37,6 +54,7 @@ export interface OpenedSeries {
 export type WorkerRequest =
   | { type: "load-bundle"; id: number; accession: string }
   | { type: "open-geo"; id: number; accession: string }
+  | { type: "open-files"; id: number; input: FileInput }
   | { type: "forget"; id: number; accession: string }
   | { type: "call"; id: number; accession: string; name: string; kwargs: Record<string, unknown> };
 
