@@ -228,7 +228,7 @@ Each milestone ends with all tests passing. From M2 on, the live site updates.
 | M5 ✓ | Recalculation in the browser: leave out samples; change the groups, subset or pairing; self-check | Done 2026-12-14. Gzipped: app 525,618 bytes, data 7,451,487 bytes |
 | M6 ✓ | Moderated t, validated against limma, with a menu to choose the method | Done 2026-12-15. Matches limma 4.1.4 on GSE10072: r = 1.000000 for t and log2FC, the same top 100 genes. Gzipped: app 529,648 bytes, data 7,451,487 bytes |
 | M7 ✓ | Load any GEO dataset by accession | Done 2026-12-15. Opens GSE10072, GSE32863 (Illumina) and GSE19804 (Affymetrix) in the browser; GSE10072 opened this way matches the demo; unsupported series get a message saying why. Gzipped: app 540,145 bytes, data 7,470,236 bytes |
-| M8 ✓ | Use your own file | Done 2026-12-18. Opens an expression table (gene symbols, Entrez IDs or probe IDs) and a sample sheet; rows matched with NCBI's gene list. Playwright shows no request carrying the files, and fails when one is planted. Gzipped: app 548,006 bytes, data 7,470,236 bytes |
+| M8 ✓ | Use your own file | Done 2026-12-18. Opens an expression table (gene symbols, Entrez IDs or probe IDs) and a sample sheet; rows matched with NCBI's gene list. Playwright shows no request carrying the files, and fails when one is planted. Gzipped: app 548,059 bytes, data 7,470,236 bytes |
 
 Possible later: replication across cohorts, a smoking analysis, and GSEA.
 
