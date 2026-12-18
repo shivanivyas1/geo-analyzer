@@ -1,4 +1,4 @@
-/** A stand-in for NCBI's GEO folders, serving the made-up series in tests/fixtures. */
+/** A stand-in for NCBI's GEO folders and gene list, serving the made-up files in tests/fixtures. */
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import type { BrowserContext } from "@playwright/test";
@@ -6,6 +6,9 @@ import type { BrowserContext } from "@playwright/test";
 const FIXTURES = new URL("../../tests/fixtures/", import.meta.url);
 const SERIES = readFileSync(new URL("gse900001_series_matrix.txt", FIXTURES), "utf8");
 const ANNOTATION = readFileSync(new URL("gpl900001.annot", FIXTURES), "utf8");
+const GENE_INFO = readFileSync(new URL("gene_info_mini.tsv", FIXTURES));
+export const GENE_INFO_URL =
+  "https://ftp.ncbi.nlm.nih.gov/gene/DATA/GENE_INFO/Mammalia/Homo_sapiens.gene_info.gz";
 const CORS = { "Access-Control-Allow-Origin": "*" };
 
 /** Each test series: the fixture with one change, under its own accession. */
@@ -59,6 +62,13 @@ export async function routeGeo(
         headers: CORS,
         contentType: "application/x-gzip",
         body: gzipSync(seriesText(matrix[1]) as string),
+      });
+    }
+    if (route.request().url() === GENE_INFO_URL) {
+      return route.fulfill({
+        headers: { ...CORS, "Last-Modified": "Thu, 17 Dec 2026 10:00:00 GMT" },
+        contentType: "application/x-gzip",
+        body: gzipSync(GENE_INFO),
       });
     }
     if (annotation && annotation[1] === "GPL900001") {

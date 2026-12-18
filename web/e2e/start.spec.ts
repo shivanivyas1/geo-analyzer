@@ -13,7 +13,8 @@ test("the start screen offers the demo", async ({ page }) => {
     "href",
     "#/GSE10072/data",
   );
-  await expect(page.getByText("Coming later")).toHaveCount(1);
+  await expect(page.getByText("Coming later")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Use your own files" })).toBeVisible();
 });
 
 test("the start screen and the Data step appear within 2 s while Python and the matrix are slow", async ({
@@ -45,10 +46,10 @@ test("the start page opens a series by accession, and explains a mistyped one", 
   await field.press("Enter");
   await expect(page.getByText("A GEO series accession looks like GSE32863.")).toBeVisible();
   await field.fill(" gse900001 ");
-  await page.getByRole("button", { name: "Open" }).click();
+  await page.getByRole("button", { name: "Open", exact: true }).click();
   await expect(page).toHaveURL(/#\/GSE900001\/data$/);
   await page.goto("./#/");
   await page.getByRole("textbox", { name: "GEO series accession" }).fill("GSE10072");
-  await page.getByRole("button", { name: "Open" }).click();
+  await page.getByRole("button", { name: "Open", exact: true }).click();
   await expect(page.getByTestId("dataset-summary")).toContainText("12,502");
 });
