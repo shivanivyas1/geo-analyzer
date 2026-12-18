@@ -41,8 +41,10 @@ class FileProblemError(ValueError):
 # ------------------------------------------------------------------ reading
 
 
-def read_table(data: bytes, name: str) -> pd.DataFrame:
-    """A CSV or TSV file, optionally gzipped, as text cells. The first column is the index."""
+def read_table(data: bytes, name: str, *, numbers: bool = False) -> pd.DataFrame:
+    """A CSV or TSV file, optionally gzipped. The first column, as text, is the index; the
+    other cells are text, or with ``numbers`` parsed as pandas reads them, the missing-value
+    words (``MISSING``) as NaN."""
     if data[:2] == b"\x1f\x8b":
         data = gzip.decompress(data)
     try:
@@ -53,7 +55,16 @@ def read_table(data: bytes, name: str) -> pd.DataFrame:
     frame = pd.read_csv(
         io.StringIO(text),
         sep="\t" if "\t" in first else ",",
-        dtype=str,
+        **(
+            {
+                "converters": {0: str},
+                "na_values": sorted(
+                    MISSING | {m.upper() for m in MISSING} | {"NaN", "N/A", "#N/A", "Na"}
+                ),
+            }
+            if numbers
+            else {"dtype": str}
+        ),
         keep_default_na=False,
         skip_blank_lines=True,
     )
@@ -74,16 +85,20 @@ def _not_a_table(name: str) -> FileProblemError:
 
 def read_expression(data: bytes, name: str) -> pd.DataFrame:
     """The expression table as numbers; empty cells, NA, NaN and null are missing."""
-    cells = read_table(data, name).apply(lambda column: column.str.strip())
-    missing = cells.apply(lambda column: column.str.lower().isin(MISSING))
-    values = cells.apply(pd.to_numeric, errors="coerce")
-    bad = values.isna() & ~missing
-    if bad.any().any():
-        column = bad.any().idxmax()
-        cell = cells.loc[bad[column], column].iloc[0]
-        raise FileProblemError(
-            f"{name} has text where a number should be: '{cell}' in column {column}."
-        )
+    values = read_table(data, name, numbers=True)
+    if all(pd.api.types.is_numeric_dtype(dtype) for dtype in values.dtypes):
+        pass  # the usual case, read at C speed
+    else:  # find the cell that isn't a number, or a missing-value word in another case
+        cells = read_table(data, name).apply(lambda column: column.str.strip())
+        missing = cells.apply(lambda column: column.str.lower().isin(MISSING))
+        values = cells.apply(pd.to_numeric, errors="coerce")
+        bad = values.isna() & ~missing
+        if bad.any().any():
+            column = bad.any().idxmax()
+            cell = cells.loc[bad[column], column].iloc[0]
+            raise FileProblemError(
+                f"{name} has text where a number should be: '{cell}' in column {column}."
+            )
     if values.notna().sum().sum() == 0:
         raise _not_a_table(name)
     return values.astype(float)

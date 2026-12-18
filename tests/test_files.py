@@ -97,6 +97,10 @@ def _counts() -> bytes:
             "The gene symbols in own.csv look like mouse or rat symbols (Gene1).",
         ),
         (
+            {"table": TABLE.replace(b"GENE2,9.40", b"GENE2,abc")},
+            "own.csv has text where a number should be: 'abc' in column T1.",
+        ),
+        (
             {"table": b"gene\nGENE1\nGENE2\n"},
             "own.csv isn't a table of numbers with one row per gene and one column per sample.",
         ),
@@ -106,3 +110,9 @@ def test_refusals(change, message):
     with pytest.raises(FileProblemError) as raised:
         prepare(**change)
     assert message in str(raised.value)
+
+
+def test_missing_value_words_are_missing():
+    table = TABLE.replace(b"GENE1,8.70,7.00", b"GENE1,NA,Null").replace(b"GENE3,10.10", b"GENE3,")
+    values = prepare(table=table).probe_expression
+    assert values.loc[["GENE1", "GENE3"]].isna().sum().sum() == 3
