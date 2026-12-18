@@ -239,7 +239,9 @@ function Report({ accession, manifest }: { accession: string; manifest: Manifest
           <h2 className={HEADING}>What I did</h2>
           <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 text-[15px] sm:grid-cols-[10rem_minmax(0,1fr)]">
             <Setting label="Dataset">
-              {manifest.accession}: {manifest.title}
+              {manifest.origin === "file"
+                ? `Your files: ${[manifest.source.table?.file, manifest.source.sample_sheet?.file].filter(Boolean).join(" and ")}`
+                : `${manifest.accession}: ${manifest.title}`}
             </Setting>
             <Setting label="Comparison">{label}</Setting>
             {kwargs.excluded.length > 0 && (
@@ -307,15 +309,25 @@ function Report({ accession, manifest }: { accession: string; manifest: Manifest
         <section>
           <h2 className={HEADING}>Data and citations</h2>
           <ul className="legend-text mt-3 grid list-disc gap-1.5 pl-5 text-[15px]">
-            <li>
-              Data: {manifest.citation ?? manifest.accession}. GEO series{" "}
-              <Link
-                href={`https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=${manifest.accession}`}
-              >
-                {manifest.accession}
-              </Link>
-              .
-            </li>
+            {manifest.origin === "file" ? (
+              <li>
+                Data: the user's own files, {manifest.source.table?.file} and{" "}
+                {manifest.source.sample_sheet?.file}.{" "}
+                {manifest.rows === "probe"
+                  ? `Probe annotation: ${manifest.platform}, from GEO.`
+                  : "Gene names: NCBI Gene."}
+              </li>
+            ) : (
+              <li>
+                Data: {manifest.citation ?? manifest.accession}. GEO series{" "}
+                <Link
+                  href={`https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=${manifest.accession}`}
+                >
+                  {manifest.accession}
+                </Link>
+                .
+              </li>
+            )}
             <li>
               Gene sets: {manifest.gene_sets.citation}. {manifest.gene_sets.name}{" "}
               {manifest.gene_sets.version}, {manifest.gene_sets.license}.

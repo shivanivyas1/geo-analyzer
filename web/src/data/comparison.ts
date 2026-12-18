@@ -1,4 +1,5 @@
 import { listText } from "../format";
+import { FILE_DATASET } from "../python/protocol";
 import type { Groups, Settings } from "../settings";
 import type { CompareKwargs, Manifest } from "./bundle";
 import { groupTraits, sharedPatients, traitLevels } from "./groups";
@@ -90,9 +91,10 @@ export function unknownOutNote(
   const ids = new Set(samples.sample_id);
   const unknown = out.filter((id) => !ids.has(id));
   if (unknown.length === 0) return null;
+  const where = accession === FILE_DATASET ? "your files" : accession;
   return unknown.length === 1
-    ? `${unknown[0]} isn't in ${accession}, so it wasn't left out.`
-    : `${listText(unknown)} aren't in ${accession}, so they weren't left out.`;
+    ? `${unknown[0]} isn't in ${where}, so it wasn't left out.`
+    : `${listText(unknown)} aren't in ${where}, so they weren't left out.`;
 }
 
 /** Python's arguments for a comparison of one's own, with nothing left out. */

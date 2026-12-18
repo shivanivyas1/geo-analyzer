@@ -1,5 +1,5 @@
 import { useManifest } from "../data/bundle";
-import { toHash, useSettings } from "../route";
+import { FILE_DATASET, toHash, useSettings } from "../route";
 import { GeneSearch } from "./GeneSearch";
 import { PythonStatus } from "./PythonStatus";
 
@@ -39,7 +39,9 @@ function DatasetLink({ accession }: { accession: string }) {
       title={manifest?.title}
       className={`flex flex-1 items-baseline gap-2.5 rounded-ctl whitespace-nowrap max-sm:flex-none ${FOCUS}`}
     >
-      <strong className="shrink-0 font-[650] text-ink">{accession}</strong>
+      <strong className="shrink-0 font-[650] text-ink">
+        {accession === FILE_DATASET ? "Your files" : accession}
+      </strong>
       {/* The name takes whatever room the search leaves and is cut short to fit; its length
           never pushes the bar wider (inline-size containment), so the accession always shows. */}
       {manifest && (

@@ -1,5 +1,5 @@
 import { megabytes } from "../python/geoFiles";
-import type { OpeningProgress, Transfer } from "../python/protocol";
+import { FILE_DATASET, type OpeningProgress, type Transfer } from "../python/protocol";
 
 type RowState = "done" | "active" | "waiting";
 
@@ -28,6 +28,7 @@ export function OpeningPanel({
   progress: OpeningProgress;
 }) {
   const { python, series, annotation, stage } = progress;
+  const own = accession === FILE_DATASET;
   const rows: { id: string; label: string; state: RowState }[] = [
     {
       id: "python",
@@ -36,17 +37,22 @@ export function OpeningPanel({
     },
     {
       id: "series",
-      label: `Downloading the series matrix${amount(series)}`,
+      label: own ? "Reading your files" : `Downloading the series matrix${amount(series)}`,
       state: transferState(series),
     },
     {
       id: "annotation",
-      label: `Downloading the platform annotation${annotation ? ` (${annotation.platform})` : ""}${amount(annotation)}`,
+      label:
+        own && !annotation?.platform
+          ? `Downloading gene names from NCBI${amount(annotation)}`
+          : `Downloading the platform annotation${annotation?.platform ? ` (${annotation.platform})` : ""}${amount(annotation)}`,
       state: transferState(annotation),
     },
     {
       id: "reading",
-      label: "Reading samples and values, matching probes to genes",
+      label: own
+        ? "Reading samples and values, matching rows to genes"
+        : "Reading samples and values, matching probes to genes",
       state: stage === "reading" ? "active" : stage === "results" ? "done" : "waiting",
     },
     { id: "results", label: "First results", state: stage === "results" ? "active" : "waiting" },
@@ -54,11 +60,12 @@ export function OpeningPanel({
   return (
     <section data-testid="opening" aria-live="polite" className="max-w-2xl">
       <h1 className="mb-2 font-serif text-[30px] leading-[1.12] font-semibold tracking-[-0.012em] text-ink sm:text-[36px]">
-        Opening {accession}
+        {own ? "Opening your files" : `Opening ${accession}`}
       </h1>
       <p className="mb-6 font-serif text-lg text-ink-2">
-        Your browser downloads the series from NCBI and prepares it with the same Python code as the
-        demo.
+        {own
+          ? "Your browser reads the files and prepares them with the same Python code as the demo. The files aren't sent anywhere."
+          : "Your browser downloads the series from NCBI and prepares it with the same Python code as the demo."}
       </p>
       <ol className="grid gap-2.5">
         {rows.map(({ id, label, state }) => (

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { assetUrl } from "../assetUrl";
+import type { RowsKind } from "../python/protocol";
 import type { Method } from "../settings";
 import { isDownloaded, seriesStore } from "./series";
 
@@ -68,28 +69,43 @@ export interface ManifestGeneSets {
   max_size?: number;
 }
 
-/** Where a bundle's input file came from (series matrix or platform annotation). */
-export interface SourceFile {
-  url: string;
+/** A file from the user's computer: its name, size and checksum. */
+export interface LocalFile {
   file: string;
   bytes: number;
   sha256: string;
+}
+
+/** Where a bundle's input file came from (series matrix, platform annotation, gene_info). */
+export interface SourceFile extends LocalFile {
+  url: string;
 }
 
 /** manifest.json of a data bundle, as geo_analyzer.export writes it. */
 export interface Manifest {
   format_version: 4;
   /** "build": made by the pipeline and shipped with the site; "browser": a GEO series
-   *  downloaded and prepared on this page. */
-  origin: "build" | "browser";
+   *  downloaded and prepared on this page; "file": the user's own files. */
+  origin: "build" | "browser" | "file";
+  /** What the rows of the user's table are; only for origin "file". */
+  rows?: RowsKind;
   /** Every sample field shown on the Data step, in file order. */
   sample_fields: string[];
   /** The sample field that links a patient's samples, when the series has one. */
   patient_field?: string | null;
-  source: { series_matrix: SourceFile; annotation: Record<string, SourceFile> };
+  /** A GEO series has its series matrix and annotation; the user's files have the table,
+   *  the sample sheet, and gene_info or the annotation. */
+  source: {
+    series_matrix?: SourceFile;
+    annotation?: Record<string, SourceFile>;
+    table?: LocalFile;
+    sample_sheet?: LocalFile;
+    gene_info?: SourceFile;
+  };
   accession: string;
   title: string;
-  platform: string;
+  /** The array platform; null for the user's table of genes. */
+  platform: string | null;
   pubmed_ids: string[];
   n_genes: number;
   n_samples: number;

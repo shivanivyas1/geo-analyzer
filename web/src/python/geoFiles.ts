@@ -38,6 +38,16 @@ export function platformsOf(files: string[]): string[] {
   return files.flatMap((file) => file.match(/-(GPL\d+)_series_matrix/)?.[1] ?? []);
 }
 
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+
+/** An HTTP date (a Last-Modified header) as "17 Dec 2026"; "" when there is none. */
+export function shortDate(httpDate: string | null): string {
+  const time = httpDate ? Date.parse(httpDate) : Number.NaN;
+  if (Number.isNaN(time)) return "";
+  const date = new Date(time);
+  return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+}
+
 export function megabytes(bytes: number, digits: number): string {
   return (bytes / 1_000_000).toFixed(digits);
 }

@@ -12,6 +12,7 @@ import {
   messages,
   platformsOf,
   seriesFolderUrl,
+  shortDate,
 } from "./geoFiles";
 import {
   type FileInput,
@@ -345,7 +346,7 @@ async function openFiles(id: number, input: FileInput): Promise<unknown> {
       file,
       platform ? messages.noAnnotation(platform) : messages.downloadFailed(file, "HTTP 404"),
     ).then((response) => {
-      date = response.headers.get("Last-Modified") ?? "";
+      date = shortDate(response.headers.get("Last-Modified"));
       return readBody(response, file, (transfer) =>
         report({ annotation: { ...transfer, platform } }),
       );

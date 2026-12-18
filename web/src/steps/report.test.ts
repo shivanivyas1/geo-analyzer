@@ -251,3 +251,38 @@ test("a downloaded series' methods name its files and say it was prepared in the
   );
   expect(text).not.toContain("self-check");
 });
+
+test("own files' methods name both files, how rows became genes, and that they stayed in the browser", () => {
+  const local = { bytes: 1234, sha256: "abc" };
+  const manifest = {
+    ...MANIFEST,
+    accession: "file",
+    origin: "file",
+    rows: "symbol",
+    platform: null,
+    source: {
+      table: { ...local, file: "own.csv" },
+      sample_sheet: { ...local, file: "samples.csv" },
+      gene_info: { ...local, url: "u", file: "Homo_sapiens.gene_info.gz" },
+    },
+    preparation: {
+      ...MANIFEST.preparation,
+      annotation_file: {
+        platform: "NCBI Gene",
+        title: "Homo_sapiens.gene_info.gz",
+        date: "17 Dec 2026",
+      },
+    },
+  } as unknown as Manifest;
+  const text = methodsText({ ...INPUT, manifest, browserPython: "Pyodide 314.0.8" });
+  expect(text).toContain(
+    "Expression data came from the user's own files, an expression table (own.csv, 1,234 bytes, SHA-256 abc) and a sample sheet (samples.csv, 1,234 bytes, SHA-256 abc), with 107 samples. Both were read in the browser and sent nowhere.",
+  );
+  expect(text).toContain(
+    "Rows were matched to genes by gene symbol with NCBI Gene (Homo_sapiens.gene_info.gz of 17 Dec 2026, 1,234 bytes, SHA-256 abc); rows matching no gene or several genes were set aside, and where several rows matched one gene, the one with the highest mean expression was kept, giving",
+  );
+  expect(text).toContain(
+    "The data were prepared and analyzed in the browser with Pyodide 314.0.8.",
+  );
+  expect(text).not.toContain("Gene Expression Omnibus");
+});

@@ -1,5 +1,12 @@
 import { expect, test } from "vitest";
-import { annotationUrl, matrixFiles, messages, platformsOf, seriesFolderUrl } from "./geoFiles";
+import {
+  annotationUrl,
+  matrixFiles,
+  messages,
+  platformsOf,
+  seriesFolderUrl,
+  shortDate,
+} from "./geoFiles";
 
 test("NCBI folders are named by the accession without its last three digits", () => {
   expect(seriesFolderUrl("GSE32863")).toBe(
@@ -25,4 +32,9 @@ test("a too-large series names its size and the limit", () => {
   expect(messages.tooLarge("GSE8", 101_000_000)).toBe(
     "GSE8's series matrix is 101 MB. The browser can open series up to 100 MB.",
   );
+});
+
+test("shortDate writes NCBI's Last-Modified header as a day", () => {
+  expect(shortDate("Thu, 17 Dec 2026 10:00:00 GMT")).toBe("17 Dec 2026");
+  expect(shortDate(null)).toBe("");
 });

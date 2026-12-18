@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { seriesStore, useOpening } from "../data/series";
+import { FILE_DATASET } from "../route";
 import { Alert } from "./Alert";
 import { OpeningPanel } from "./OpeningPanel";
 
@@ -7,6 +8,7 @@ import { OpeningPanel } from "./OpeningPanel";
  *  preparation for a GEO series. Until then, the progress, or why it couldn't open. */
 export function SeriesGate({ accession, children }: { accession: string; children: ReactNode }) {
   const opening = useOpening(accession);
+  const own = accession === FILE_DATASET;
   if (opening.state === "open") return children;
   if (opening.state === "opening") {
     return <OpeningPanel accession={accession} progress={opening.progress} />;
@@ -14,7 +16,7 @@ export function SeriesGate({ accession, children }: { accession: string; childre
   return (
     <div data-testid="opening-error">
       <h1 className="mb-4 font-serif text-[30px] leading-[1.12] font-semibold tracking-[-0.012em] text-ink sm:text-[36px]">
-        {accession} couldn't be opened
+        {own ? "Your files couldn't be opened" : `${accession} couldn't be opened`}
       </h1>
       <Alert>
         <p>{opening.message}</p>
@@ -32,7 +34,7 @@ export function SeriesGate({ accession, children }: { accession: string; childre
         href="#/"
         className="mt-6 inline-block text-[15px] text-ink underline underline-offset-2 hover:no-underline focus-visible:outline-2 focus-visible:outline-ink"
       >
-        Open another series
+        {own ? "Open your files again" : "Open another series"}
       </a>
     </div>
   );

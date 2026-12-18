@@ -1,6 +1,8 @@
 import { type FormEvent, useId, useState } from "react";
 import { useManifest } from "../data/bundle";
-import { DEMO_ACCESSION, normalizeAccession, toHash } from "../route";
+import { seriesStore } from "../data/series";
+import type { RowsKind } from "../python/protocol";
+import { DEMO_ACCESSION, FILE_DATASET, normalizeAccession, toHash } from "../route";
 
 const DEMO_HREF = toHash({ kind: "step", accession: DEMO_ACCESSION, step: "data" });
 
@@ -35,10 +37,7 @@ export function StartPage() {
             </a>
           </li>
           <OpenSeries />
-          <ComingLater
-            title="Use your own file"
-            text="An expression table plus a sample sheet. It never leaves your computer."
-          />
+          <OpenFiles />
         </ul>
       </main>
 
@@ -105,16 +104,136 @@ function OpenSeries() {
   );
 }
 
-function ComingLater({ title, text }: { title: string; text: string }) {
+const FIELD =
+  "w-full min-w-0 rounded-ctl border border-line-strong bg-white px-2.5 py-1.5 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink";
+const FILE_FIELD =
+  "w-full min-w-0 text-sm text-ink-2 file:mr-2.5 file:cursor-pointer file:rounded-ctl file:border file:border-line-strong file:bg-white file:px-2.5 file:py-1 file:text-sm file:font-semibold file:text-ink hover:file:bg-side focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+const ROWS: [RowsKind, string][] = [
+  ["symbol", "Gene symbols"],
+  ["entrez", "Entrez Gene IDs"],
+  ["probe", "Probe IDs of a GEO platform"],
+];
+const PLATFORM = /^GPL\d+$/;
+
+/** Opens the user's expression table and sample sheet. They stay in this page's memory. */
+function OpenFiles() {
+  const [table, setTable] = useState<File | null>(null);
+  const [sheet, setSheet] = useState<File | null>(null);
+  const [rows, setRows] = useState<RowsKind>("symbol");
+  const [platform, setPlatform] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const id = useId();
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const gpl = platform.trim().toUpperCase();
+    if (!table || !sheet) {
+      setProblem("Choose an expression table and a sample sheet.");
+      return;
+    }
+    if (rows === "probe" && !PLATFORM.test(gpl)) {
+      setProblem("Enter the platform, like GPL570.");
+      return;
+    }
+    seriesStore
+      .openFiles({ table, sheet, rows, platform: rows === "probe" ? gpl : null })
+      .catch(() => {});
+    window.location.hash = toHash({ kind: "step", accession: FILE_DATASET, step: "data" });
+  };
+  const fileInput = (label: string, name: string, set: (file: File | null) => void) => (
+    <label className="grid gap-1 text-sm font-semibold text-ink">
+      {label}
+      <input
+        type="file"
+        name={name}
+        accept=".csv,.tsv,.txt,.gz"
+        onChange={(event) => {
+          set(event.target.files?.[0] ?? null);
+          setProblem(null);
+        }}
+        className={`${FILE_FIELD} font-normal`}
+      />
+    </label>
+  );
   return (
-    <li className="flex h-full flex-col rounded-ctl border border-dashed border-line-strong p-5 text-ink-2">
-      <span className="text-lg font-semibold">{title}</span>
-      <span className="mt-1.5">{text}</span>
-      <span className="mt-auto pt-5">
-        <span className="rounded-ctl border border-line-strong px-1.5 py-0.5 text-xs">
-          Coming later
+    <li className="flex h-full flex-col rounded-ctl border-[1.5px] border-ink bg-white p-5">
+      <form
+        onSubmit={submit}
+        noValidate
+        aria-labelledby={`${id}-title`}
+        className="flex h-full flex-col"
+      >
+        <h2 id={`${id}-title`} className="text-lg font-semibold text-ink">
+          Use your own files
+        </h2>
+        <span className="mt-1.5 text-ink-2">
+          An expression table and a sample sheet, as CSV or TSV. They stay on this computer.
         </span>
-      </span>
+        <details className="mt-2 text-sm text-ink-2">
+          <summary className="cursor-pointer rounded-sm text-ink underline decoration-ink-3 underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-ink">
+            What the files look like
+          </summary>
+          <p className="mt-1.5">
+            <b className="font-semibold text-ink">Expression table:</b> one row per gene, one column
+            per sample; the first column names the gene, the header names the samples. Normalized
+            values, log2 or not.
+          </p>
+          <p className="mt-1.5">
+            <b className="font-semibold text-ink">Sample sheet:</b> one row per sample; the first
+            column holds the sample names from the table's header, the others describe the samples,
+            such as tissue or patient.
+          </p>
+        </details>
+        <div className="mt-4 grid gap-3">
+          {fileInput("Expression table", "table", setTable)}
+          {fileInput("Sample sheet", "sheet", setSheet)}
+          <label className="grid gap-1 text-sm font-semibold text-ink">
+            Rows are
+            <select
+              value={rows}
+              onChange={(event) => {
+                setRows(event.target.value as RowsKind);
+                setProblem(null);
+              }}
+              className={`${FIELD} font-normal`}
+            >
+              {ROWS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {rows === "probe" && (
+            <label className="grid gap-1 text-sm font-semibold text-ink">
+              Platform
+              <input
+                value={platform}
+                onChange={(event) => {
+                  setPlatform(event.target.value);
+                  setProblem(null);
+                }}
+                placeholder="GPL570"
+                autoComplete="off"
+                spellCheck={false}
+                className={`${FIELD} font-normal placeholder:text-ink-3`}
+              />
+            </label>
+          )}
+        </div>
+        <span className="mt-auto flex justify-end pt-5">
+          <button
+            type="submit"
+            className="rounded-ctl bg-ink px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-ink/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          >
+            Open files
+          </button>
+        </span>
+        {problem && (
+          <span role="alert" className="mt-2 text-sm text-ink">
+            {problem}
+          </span>
+        )}
+      </form>
     </li>
   );
 }

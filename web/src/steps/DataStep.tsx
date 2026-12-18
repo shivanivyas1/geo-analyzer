@@ -26,16 +26,16 @@ export function DataStep({ accession }: { accession: string }) {
         <div className="grid max-w-5xl grid-cols-1 gap-12">
           <DatasetFacts accession={accession} manifest={manifest} />
           <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-2 lg:gap-10">
-            {manifest.origin === "browser" ? (
+            {manifest.origin !== "build" ? (
               <SampleFields accession={accession} manifest={manifest} />
             ) : (
               manifest.preparation.smoking_by_tissue && (
                 <SmokingByTissue counts={manifest.preparation.smoking_by_tissue} />
               )
             )}
-            <ProbeTable preparation={manifest.preparation} />
+            <ProbeTable manifest={manifest} />
           </div>
-          <Checks preparation={manifest.preparation} />
+          <Checks preparation={manifest.preparation} own={manifest.origin === "file"} />
           <SampleTable accession={accession} manifest={manifest} />
         </div>
       )}
@@ -66,23 +66,78 @@ function DatasetFacts({ accession, manifest }: { accession: string; manifest: Ma
             : samples && patientsText(manifest, samples)}
         </Fact>
         <Fact label="Genes">{formatCount(manifest.n_genes)}</Fact>
-        <Fact label="Platform">{manifest.platform}</Fact>
-        <Fact label="Source">
-          <span className="flex flex-wrap gap-x-4 gap-y-1">
-            <ExternalLink
-              href={`https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=${manifest.accession}`}
-            >
-              GEO {manifest.accession}
-            </ExternalLink>
-            {manifest.pubmed_ids.map((id) => (
-              <ExternalLink key={id} href={`https://pubmed.ncbi.nlm.nih.gov/${id}/`}>
-                PubMed {id}
-              </ExternalLink>
-            ))}
-          </span>
-        </Fact>
+        {manifest.origin === "file" ? (
+          <OwnFiles manifest={manifest} />
+        ) : (
+          <GeoSource manifest={manifest} />
+        )}
       </dl>
     </section>
+  );
+}
+
+const ROWS_TEXT: Record<string, string> = {
+  symbol: "Gene symbols",
+  entrez: "Entrez Gene IDs",
+  probe: "Probe IDs",
+};
+
+/** The user's files: what the rows are, and each file with its size and checksum. */
+function OwnFiles({ manifest }: { manifest: Manifest }) {
+  const { table, sample_sheet: sheet } = manifest.source;
+  const rows = ROWS_TEXT[manifest.rows ?? ""] ?? manifest.rows;
+  return (
+    <>
+      <Fact label="Rows">
+        {rows}
+        {manifest.platform && ` of ${manifest.platform}`}
+      </Fact>
+      <Fact label="Files">
+        <ul data-testid="own-files" className="grid gap-1">
+          {[table, sheet].map(
+            (file) =>
+              file && (
+                <li key={file.file}>
+                  <span className="font-semibold">{file.file}</span>{" "}
+                  <span className="text-ink-2">
+                    {formatBytes(file.bytes)}, SHA-256{" "}
+                    <span title={file.sha256}>{file.sha256.slice(0, 12)}…</span>
+                  </span>
+                </li>
+              ),
+          )}
+          <li className="text-ink-2">Read in your browser; never uploaded.</li>
+        </ul>
+      </Fact>
+    </>
+  );
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1_000) return `${bytes} bytes`;
+  if (bytes < 1_000_000) return `${(bytes / 1_000).toFixed(1)} kB`;
+  return `${(bytes / 1_000_000).toFixed(1)} MB`;
+}
+
+function GeoSource({ manifest }: { manifest: Manifest }) {
+  return (
+    <>
+      <Fact label="Platform">{manifest.platform}</Fact>
+      <Fact label="Source">
+        <span className="flex flex-wrap gap-x-4 gap-y-1">
+          <ExternalLink
+            href={`https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=${manifest.accession}`}
+          >
+            GEO {manifest.accession}
+          </ExternalLink>
+          {manifest.pubmed_ids.map((id) => (
+            <ExternalLink key={id} href={`https://pubmed.ncbi.nlm.nih.gov/${id}/`}>
+              PubMed {id}
+            </ExternalLink>
+          ))}
+        </span>
+      </Fact>
+    </>
   );
 }
 
@@ -116,8 +171,9 @@ function SampleFields({ accession, manifest }: { accession: string; manifest: Ma
   return (
     <table data-testid="sample-fields" className="booktabs">
       <caption className={TABLE_CAPTION}>
-        <b className="font-semibold">Sample fields.</b> As GEO lists them, with the number of
-        samples for each value.
+        <b className="font-semibold">Sample fields.</b> As{" "}
+        {manifest.origin === "file" ? "the sample sheet lists" : "GEO lists"} them, with the number
+        of samples for each value.
       </caption>
       <thead>
         <tr>
@@ -207,34 +263,52 @@ const COLLAPSE_METHODS: Record<string, string> = {
   max_iqr: "the one with the widest spread (interquartile range)",
 };
 
-function ProbeTable({ preparation }: { preparation: Preparation }) {
+/** How probes, or the rows of the user's table, became genes. */
+function ProbeTable({ manifest }: { manifest: Manifest }) {
+  const preparation = manifest.preparation;
   const a = preparation.annotation;
   const file = preparation.annotation_file;
+  // The user's table of gene symbols or IDs has rows, not probes, and no control probes.
+  const own = manifest.origin === "file";
+  const genes = own && manifest.rows !== "probe";
+  const unit = genes ? "rows" : "probes";
   const setAside: [string, number][] = [
     ["matching several genes", a.probes_multi_gene],
     ["matching no gene", a.probes_unannotated],
-    ["control probes", a.probes_control],
+    ...(genes ? [] : ([["control probes", a.probes_control]] as [string, number][])),
     ["not in the annotation file", a.probes_not_in_annotation],
     ["matching one gene, but no values at all", a.probes_all_missing],
   ];
+  const shownAlways = genes ? 2 : 3;
   const kept = COLLAPSE_METHODS[preparation.collapse_method] ?? preparation.collapse_method;
   return (
     <table data-testid="probe-table" className="booktabs">
       <caption className={TABLE_CAPTION}>
-        <b className="font-semibold">From probes to genes.</b> The {file.platform} array measures
-        probes ({file.title}; annotation of {file.date}). Only probes that match exactly one gene
-        are used; when several match the same gene, {kept} is kept.
+        {genes ? (
+          <>
+            <b className="font-semibold">From rows to genes.</b> Rows were matched to genes by{" "}
+            {manifest.rows === "entrez" ? "Entrez Gene ID" : "symbol"} with NCBI Gene ({file.title}
+            {file.date && ` of ${file.date}`}). Only rows that match exactly one gene are used; when
+            several match the same gene, {kept} is kept.
+          </>
+        ) : (
+          <>
+            <b className="font-semibold">From probes to genes.</b> The {file.platform} array
+            measures probes ({file.title}; annotation of {file.date}). Only probes that match
+            exactly one gene are used; when several match the same gene, {kept} is kept.
+          </>
+        )}
       </caption>
       <thead>
         <tr>
-          <th scope="col">Probes</th>
+          <th scope="col">{genes ? "Rows" : "Probes"}</th>
           <th scope="col" className="num">
             Count
           </th>
         </tr>
       </thead>
       <tbody>
-        <ProbeRow label="On the array" count={a.probes_total} />
+        <ProbeRow label={own ? "In the table" : "On the array"} count={a.probes_total} />
         <ProbeRow label="Matching exactly one gene" count={a.probes_unique_gene} />
         <tr>
           <th scope="row" className="font-normal" colSpan={2}>
@@ -242,17 +316,17 @@ function ProbeTable({ preparation }: { preparation: Preparation }) {
           </th>
         </tr>
         {setAside
-          .filter(([, count], index) => index < 3 || count > 0)
+          .filter(([, count], index) => index < shownAlways || count > 0)
           .map(([label, count]) => (
             <ProbeRow key={label} label={label} count={count} indent />
           ))}
         <ProbeRow
-          label="Extra probes for a gene already covered"
+          label={`Extra ${unit} for a gene already covered`}
           count={a.probes_dropped_by_collapsing}
         />
         <tr className="font-semibold">
           <th scope="row" className="font-semibold">
-            Genes, one probe each
+            Genes, one {genes ? "row" : "probe"} each
           </th>
           <td className="num">{formatCount(a.genes)}</td>
         </tr>
@@ -280,7 +354,7 @@ function ProbeRow({
   );
 }
 
-function Checks({ preparation }: { preparation: Preparation }) {
+function Checks({ preparation, own }: { preparation: Preparation; own: boolean }) {
   const scale = preparation.log_scale;
   const warnings = preparation.validation_warnings;
   return (
@@ -299,9 +373,11 @@ function Checks({ preparation }: { preparation: Preparation }) {
       </p>
       <div data-testid="validation" className="mt-2">
         <p>
-          <b className="font-semibold">Validation.</b> Probe and sample IDs are unique, every value
-          is a number, every sample has both data and a description, and each compared group has at
-          least 3 samples. {warnings.length === 0 && "No warnings."}
+          <b className="font-semibold">Validation.</b>{" "}
+          {own
+            ? "Sample names are unique, every value is a number, every column of the table has a row in the sample sheet and every row a column, and each compared group has at least 3 samples."
+            : "Probe and sample IDs are unique, every value is a number, every sample has both data and a description, and each compared group has at least 3 samples."}{" "}
+          {warnings.length === 0 && "No warnings."}
         </p>
         {warnings.length > 0 && (
           <ul className="mt-1 list-disc pl-6">
@@ -336,7 +412,7 @@ function columnsOf(manifest: Manifest, samples: Samples): SampleColumn[] {
   const fields = manifest.sample_fields.filter((field) => field !== manifest.patient_field);
   return [
     { key: "sample_id", label: "Sample" },
-    { key: "title", label: "Title" },
+    ...(samples.title ? [{ key: "title", label: "Title" }] : []),
     ...(samples.patient_id ? [{ key: "patient_id", label: "Patient" }] : []),
     ...fields.map((field) => ({
       key: field,

@@ -76,12 +76,21 @@ export function methodsText({
       .map(([key, version]) => `${key} ${version}`),
   ];
 
+  const own = manifest.origin === "file";
+  const byGene = own && manifest.rows !== "probe";
+  const record = (f: { file: string; bytes: number; sha256: string }) =>
+    `${f.file}, ${formatCount(f.bytes)} bytes, SHA-256 ${f.sha256}`;
+  const { table, sample_sheet: sheet, gene_info: geneInfo } = manifest.source ?? {};
   const sentences = [
-    `Expression data for ${manifest.accession} (platform ${manifest.platform}, ${formatCount(manifest.n_samples)} samples) came from the Gene Expression Omnibus.`,
+    own && table && sheet
+      ? `Expression data came from the user's own files, an expression table (${record(table)}) and a sample sheet (${record(sheet)}), with ${formatCount(manifest.n_samples)} samples. Both were read in the browser and sent nowhere.`
+      : `Expression data for ${manifest.accession} (platform ${manifest.platform}, ${formatCount(manifest.n_samples)} samples) came from the Gene Expression Omnibus.`,
     prep.log_scale.transformed
       ? "Values were log2-transformed."
       : "Values were already on a log2 scale and were used as given.",
-    `Probes were mapped to genes with the ${prep.annotation_file.title} annotation (${prep.annotation_file.date}); control probes and probes matching no gene or several genes were set aside, and ${collapse}, giving ${formatCount(manifest.n_genes)} genes.`,
+    byGene && geneInfo
+      ? `Rows were matched to genes by ${manifest.rows === "entrez" ? "Entrez Gene ID" : "gene symbol"} with NCBI Gene (${geneInfo.file} of ${prep.annotation_file.date}, ${formatCount(geneInfo.bytes)} bytes, SHA-256 ${geneInfo.sha256}); rows matching no gene or several genes were set aside, and ${collapse.replace("several probes", "several rows")}, giving ${formatCount(manifest.n_genes)} genes.`
+      : `Probes were mapped to genes with the ${prep.annotation_file.title} annotation (${prep.annotation_file.date}); control probes and probes matching no gene or several genes were set aside, and ${collapse}, giving ${formatCount(manifest.n_genes)} genes.`,
     `For each gene, ${b} and ${a} samples (${trait}) were compared with ${test}; the log2 fold change is the mean log2 expression of the ${b} samples minus that of the ${a} samples, and p-values were adjusted across genes with the Benjamini–Hochberg method (FDR).`,
     ...(scope.length > 0 ? [`The comparison ${listText(scope)}.`] : []),
     `A gene counted as changed at FDR < ${fdr} and at least ${fold}-fold (|log2 fold change| ≥ ${Number(log2fc.toFixed(3))}).`,
@@ -91,15 +100,25 @@ export function methodsText({
       : []),
     `Results were computed with ${listText(software)}.`,
   ];
-  if (manifest.origin === "browser") {
-    const { series_matrix: matrix, annotation } = manifest.source;
-    const file = (f: { file: string; bytes: number; sha256: string }) =>
-      `${f.file}, ${formatCount(f.bytes)} bytes, SHA-256 ${f.sha256}`;
-    const annotations = Object.values(annotation).map(file).join("; ");
+  if (own) {
+    if (manifest.rows === "probe") {
+      const annotations = Object.values(manifest.source.annotation ?? {}).map(record);
+      sentences.splice(
+        1,
+        0,
+        `The platform annotation (${annotations.join("; ")}) was downloaded from NCBI in the browser.`,
+      );
+    }
+    if (browserPython) {
+      sentences.push(`The data were prepared and analyzed in the browser with ${browserPython}.`);
+    }
+  } else if (manifest.origin === "browser") {
+    const { series_matrix: matrix, annotation = {} } = manifest.source;
+    const annotations = Object.values(annotation).map(record).join("; ");
     sentences.splice(
       1,
       0,
-      `The series matrix (${file(matrix)}) and the platform annotation (${annotations}) were downloaded from NCBI in the browser.`,
+      `The series matrix (${matrix ? record(matrix) : ""}) and the platform annotation (${annotations}) were downloaded from NCBI in the browser.`,
     );
     if (browserPython) {
       sentences.push(`The series was prepared and analyzed in the browser with ${browserPython}.`);
